@@ -230,6 +230,22 @@ def audit_static(html_path: Path, mainline: str, baselines: dict) -> dict:
         if step_ratio < min_step:
             errors.append(f"例题步骤胶囊覆盖率不达标：{step_ratio} < 基线 {min_step}（检查后半程是否漏写 思路/解/检验）")
 
+    # 7b. 真题驱动（面向期末考）硬性结构门禁：必须含 Unit 0 考试地图且正文有真题/小测标牌
+    has_exam_map = any(
+        (h.get("id") == "exam-map") or ("考试地图" in h.get_text(" ")) or re.match(r"^\s*0\s+", h.get_text(" "))
+        for h in main.select("h2")
+    )
+    exam_tag_re = re.compile(r"【[^】]*(?:真题|小测|期中|期末)[^】]*】")
+    exam_tagged_count = sum(
+        1 for el in main.select(".block-title, h3, h4")
+        if exam_tag_re.search(el.get_text(" "))
+    )
+    if mainline == "真题驱动":
+        if not has_exam_map:
+            errors.append("真题驱动（面向期末考）缺少 Unit 0 考试地图：须包含 `## 0 考试地图与备考方法 {#exam-map}`")
+        if exam_tagged_count == 0:
+            errors.append("真题驱动（面向期末考）未检出任何【期末真题】/【真题】/【小测】标牌题目（无本地历年卷时须先用 ego-browser 检索 cc98.org 建库）")
+
     return {
         "PASS": not errors,
         "errors": errors,
@@ -246,6 +262,8 @@ def audit_static(html_path: Path, mainline: str, baselines: dict) -> dict:
             "spoiler_hints": len(spoiler_hints),
             "example_blocks": len(ex_blocks),
             "step_tag_ratio": step_ratio,
+            "has_exam_map": has_exam_map,
+            "exam_tagged_problems": exam_tagged_count,
             "missing_imgs": len(missing_imgs),
             "privacy_hits": len(privacy_hits),
         },

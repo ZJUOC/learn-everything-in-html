@@ -43,16 +43,17 @@ description: Learn everything in HTML（v4 Hybrid 参考对齐 + 自动化门禁
 
 ## 三、标准流程（含两道写前契约与一键门禁）
 
-### 阶段 A · 定范围、主线与覆盖表
-0. **定输入、范围与主线（新课必做）**：
+### 阶段 A · 面向期末考、搜集历年真题库与覆盖表
+0. **定输入、范围与主线（课程类默认面向期末考）**：
    - 判别输入类型（课堂转写 / 单本教材 / 领域科研，`references/inputs.md`）。
-   - 向用户确认范围与主线（课程类默认推荐 `真题驱动`（有历年卷）或 `例题驱动`；领域类推荐 `问题驱动` / `论文精读`，不提供应试主线）。配置已有 `mainline` 则直接沿用。
-   - 新课用 `python3 $S/lecture.py init <NN> <课程名> <简称> --domain <math|physics|prob|research> --mainline <主线> --input <输入类型> --source "<范围>"` 初始化（自动建立 `references/catalog.json` 并把 `reference_anchor` 写入构建配置与制作记录）。
-   - 已有项目开工写作前，先运行 `python3 pipeline/scripts/lecture.py ref --domain <域>` 拿到本仓优先 / Skill 兜底的 L1–L4 精确路径并精读；派发子代理分单元写作时用 `--unit1 <Unit1路径> --print-subagent-brief` 生成同源参考锚定块直接注入 Prompt。
-1. **盘点与读取材料**：
+   - **课程类讲义默认面向期末考，首选 `真题驱动` 主线**（仅领域/科研类用 `问题驱动` / `论文精读`，不提供应试主线；仅当课程确实无历年卷且用户确认放弃时才退回 `例题驱动`）。配置已有 `mainline` 则直接沿用。
+   - 新课用 `python3 $S/lecture.py init <NN> <课程名> <简称> --domain <math|physics|prob|research> --mainline 真题驱动 --input <输入类型> --source "<范围>"` 初始化（自动建立 `references/catalog.json` 并把 `reference_anchor` 写入构建配置与制作记录）。
+   - 已有项目开工写作前，先运行 `python3 pipeline/scripts/lecture.py ref --domain <域> --extract-s1-toc` 拿到本仓优先 / Skill 兜底的 S1–S3 精确路径并精读；派发子代理分单元写作时用 `--unit1 <Unit1路径> --print-subagent-brief` 生成同源参考锚定块直接注入 Prompt。
+1. **盘点材料 & 历年真题题库先行（无本地卷先搜 CC98）**：
    - `python3 $S/new_materials.py <材料目录>`。
+   - **真题题库强制前置（课程类）**：先查 `../<课程名>/03_历年卷/` 与 `content/exam-banks/`。**若本地尚无历年卷/题库**，按 `references/exam-bank.md` 第 1.1 节先用 **`ego-browser`（ego-lite）** 或其他已登录校内会话的浏览器工具去 `https://www.cc98.org/` 搜索浙大该课程历年期末回忆卷与任课老师小测（注意校园网/登录态与低频限流，剔除异学分卷，遇登录墙或验证码请用户处理，绝不绕过限制），归档至 `../<课程名>/03_历年卷/CC98/` 并写 `索引.md`，完成题库转写、SymPy 独立验算与 T1–T4 考频分层（`mainlines.md` 五步评判流水线），再动笔写正文。
+   - **面向考试落地要求**：`真题驱动` 讲义必须包含 **`## 0 考试地图与备考方法 {#exam-map}`**（统计历年卷分值、高频考法、小测风格与刷题路线），各核心小节优先以 **`【期末真题】` / `【小测真题】`** 领衔开篇与正式习题，作业题按 T1–T4 分层（仅作脚手架补盲或收入 `更多课本习题` 折叠栏）。
    - 转写 DOCX：`extract_docx.py` 抽字与嵌图（连图一起读，`contact_sheet.py` 拼总览）；纯 `.md` 语音转写含 ASR 误识（数字/系数/分布名易听错），须结合作业/教材与 SymPy 交叉反推并记入纠错栏；教材 PDF：`textbook.py pages` 看页面图，OCR 仅作检索。
-   - 有历年卷时先按 `references/exam-bank.md` 建题库并完成 T1–T4 分层聚类（`mainlines.md` 五步评判流水线）。
 2. **建覆盖表**：在本课制作记录写入 `## 覆盖表`（题目逐题列；理论行从**教材定义定理 / 题干术语 / 老师方法 / 跨题对比 / 课堂讨论 / 教材思考题**独立来源列出，严禁从写好的正文反抄；每个 `术语` 词须在正文加粗，不适用类须单列 `不适用来源：…`）。
 
 ### 阶段 B · 两道写前契约（把返工消灭在动笔前）

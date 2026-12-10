@@ -11,7 +11,7 @@
 
 动笔前，代理会问你要哪种**主线**把讲义串起来，见 [`references/mainlines.md`](references/mainlines.md)。选定后写进构建配置，以后不再问。
 
-- 学一门课：**例题驱动**（默认推荐：例题从老师课件里的题、教材例题和习题里挑（课件题优先），每节先讲题、再讲结论和理论、最后附习题；保证读完能做出范围内全部课件题、作业、教材例题和习题，全部概念定义定理证明应用都讲到。边缘的题折叠或一句带过，同型题不重复，讲义不被题目淹没。由覆盖表和 `coverage_check.py` 核对）、概念体系、课堂顺序、题型归纳。
+- 学一门课：**真题驱动（默认首选 · 面向期末考）**——先查本地历年卷；若无历年题库，先用 `ego-browser`（ego-lite）等已登录浏览器工具去浙大 `cc98.org`（遵守校园网与频率限制）搜集历年期末回忆卷与小测建库，再配 `Unit 0 考试地图`，以历年真题/小测领衔各节开篇与正式习题，作业题按 T1–T4 分层折叠；同时覆盖全部概念、定义、定理、证明与应用，由覆盖表与 `coverage_check.py` 核对。其余可选主线：例题驱动（仅无历年卷兜底）、概念体系、课堂顺序、题型归纳。
 - 学一个领域：**问题驱动**（默认推荐）、发展脉络、概念体系、论文精读；不提供以题目为中心的主线。
 
 每门课只出**一个页面**：正文带分色荧光，右侧阅读面板可切换概念关系图、概念大纲、荧光地图，右下是公式区：默认列出当前单元的定义、定理、结论公式，跟着阅读位置走，一键切到全书公式。
@@ -81,7 +81,7 @@
 
 ```bash
 git clone https://github.com/chinayuren2022-2025/learn-everything-in-html ~/.claude/skills/learn-everything-in-html
-python3 ~/.claude/skills/learn-everything-in-html/scripts/new_project.py ~/讲义 01 光学 光学 --mainline 例题驱动 --input 单本教材
+python3 ~/.claude/skills/learn-everything-in-html/scripts/lecture.py --root ~/讲义 init 01 光学 光学 --domain physics --mainline 真题驱动 --input 单本教材
 # 之后在 ~/讲义 里运行脚本即可；也可以 export LECTURE_ROOT=~/讲义
 ```
 
