@@ -1,0 +1,80 @@
+{
+  "version": "4.0",
+  "description": "由三册已验证高质量成品（概率论、大学物理甲2、偏微分方程）抽取的结构画像基线与自动化门禁阈值。audit_lecture.py 据此对新课/重构稿做量化对齐，避免纯文字约束下的风格漂移。",
+  "gold_benchmarks": {
+    "02 概率论与数理统计": {
+      "mainline": "真题驱动",
+      "units": 26,
+      "sections": 71,
+      "example_first": 1.0,
+      "definition_first": 0.0,
+      "examples_per_section": 4.97,
+      "ascii_ids": 1.0,
+      "concept_check": true,
+      "dominant_patterns": ["EER", "ETERW", "EERRW"]
+    },
+    "03 大学物理甲2": {
+      "mainline": "真题驱动",
+      "units": 27,
+      "sections": 83,
+      "example_first": 0.93,
+      "definition_first": 0.03,
+      "examples_per_section": 4.31,
+      "ascii_ids": 1.0,
+      "concept_check": true,
+      "dominant_patterns": ["EERW", "ERW", "EERRW"]
+    },
+    "06 偏微分方程": {
+      "mainline": "真题驱动",
+      "units": 16,
+      "sections": 39,
+      "example_first": 1.0,
+      "definition_first": 0.0,
+      "examples_per_section": 2.9,
+      "ascii_ids": 1.0,
+      "concept_check": true,
+      "dominant_patterns": ["ETRW", "ERW", "EDW"],
+      "shell": "v4-hybrid"
+    }
+  },
+  "gates": {
+    "真题驱动": {
+      "min_example_first": 0.85,
+      "max_definition_first": 0.15,
+      "require_ascii_ids": true,
+      "require_concept_check": true,
+      "min_step_tag_ratio": 0.75,
+      "max_title_chars": 30,
+      "display_math_max_clipped_756": 0,
+      "inline_math_max_overflow_756": 0
+    },
+    "例题驱动": {
+      "min_example_first": 0.85,
+      "max_definition_first": 0.15,
+      "require_ascii_ids": true,
+      "require_concept_check": true,
+      "min_step_tag_ratio": 0.75,
+      "max_title_chars": 30,
+      "display_math_max_clipped_756": 0,
+      "inline_math_max_overflow_756": 0
+    },
+    "概念体系": {
+      "min_example_first": 0.0,
+      "max_definition_first": 1.0,
+      "require_ascii_ids": true,
+      "require_concept_check": true,
+      "min_step_tag_ratio": 0.6,
+      "max_title_chars": 30,
+      "display_math_max_clipped_756": 0,
+      "inline_math_max_overflow_756": 0
+    },
+    "论文精读": {
+      "require_ascii_ids": true,
+      "require_concept_check": false,
+      "min_step_tag_ratio": 0.0,
+      "max_title_chars": 32,
+      "display_math_max_clipped_756": 0,
+      "inline_math_max_overflow_756": 0
+    }
+  }
+}

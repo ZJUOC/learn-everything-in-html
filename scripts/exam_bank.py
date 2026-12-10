@@ -15,7 +15,7 @@ import subprocess
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent / 'reader'))
-from common import REC
+from common import CHECK_REPORTS, EXAM_BANKS, VALIDATORS
 
 ITEM = re.compile(r"^- .*?题干：")
 TAIL = re.compile(r"^## (答案卷问题|存疑)", re.M)
@@ -38,16 +38,17 @@ def run_check(checks_dir: Path, key: str) -> dict:
 
 
 def main(course: str) -> int:
-    parts = REC / "工作资料" / f"{course}题库分卷"
+    parts = EXAM_BANKS / f"{course}题库分卷"
     if not parts.is_dir():
         sys.exit(f"找不到分卷目录 {parts}")
     cfg_path = parts / "题库配置.json"
     cfg = json.loads(cfg_path.read_text(encoding="utf-8")) if cfg_path.exists() else {}
     order = cfg.get("order") or sorted(p.stem for p in parts.glob("*.md"))
-    header = cfg.get("header") or f"# {course} 真题题库\n\n由 exam_bank.py 从 `工作资料/{course}题库分卷/` 拼接生成，不要直接修改。\n"
-    checks_dir = REC / "核验" / f"{course}题库"
-    bank = REC / "工作资料" / f"{course}真题题库.md"
-    report_path = REC / "核验" / f"{course}真题题库核验.json"
+    header = cfg.get("header") or f"# {course} 真题题库\n\n由 exam_bank.py 从 `{parts.name}/` 拼接生成，不要直接修改。\n"
+    checks_dir = VALIDATORS / f"{course}题库"
+    bank = EXAM_BANKS / f"{course}真题题库.md"
+    report_path = CHECK_REPORTS / f"{course}真题题库核验.json"
+    report_path.parent.mkdir(parents=True, exist_ok=True)
     body, stats, checks = [header], [], []
     scope_total: dict[str, int] = {}
     topics: dict[str, int] = {}

@@ -1,6 +1,9 @@
-# Learn everything in HTML · 讲义 Skill
+# Learn everything in HTML · 讲义 Skill（v4 Reference-First）
 
-把学习材料整合成能独立自学的桌面 HTML 讲义（原名 course-lecture-notes）。目前支持三种输入：
+> **核心黄金论点**：只要 Agent 在动笔前**完整精读并锚定同领域的高分旧讲义**，写出来的讲义在理解性、节奏与排版上就不会跑偏。
+> **两层职责切分**：① **工具直接编测层**（响应式书刊壳子、五大色块、4 重 MathML Core 净化、四视口 0 溢出与行号反查、覆盖表、基线硬阈值、SymPy 算术验算）由 `scripts/lecture.py` + `build_hybrid.py` + `audit_lecture.py` 100% 确定性托底；② **语义理解参考层（S1–S4，~6,000 字）**由 `lecture.py ref` 按学科下发精纯切片与 `what_to_emulate` 看点，跨机空白仓自动回退 Skill 内置 `references/exemplars/` 无删节范本。
+
+把学习材料整合成能独立自学、同时原生适配桌面与 iPad mini 8 的 HTML 讲义（原名 course-lecture-notes）。目前支持三种输入：
 
 - **课堂转写（含嵌图 DOCX）+ 课件 PDF + 教材**；
 - **只有一本教材**（扫描版也行）：按目录选章节，逐页看图读书，例题和章末习题都整理进讲义；
@@ -19,13 +22,16 @@
 
 | 阶段 | 脚本 | 作用 |
 |---|---|---|
-| 建项目 | `scripts/new_project.py` | 新建项目或加一门课：目录、构建配置（含主线）、制作记录、目录页 |
+| 统一 CLI | `scripts/lecture.py` | 一站式 5 命令：`ref`（拉 S1–S4 语义切片与子代理锚定块）、`init`、`build`、`audit`、`status` |
+| 建项目 | `scripts/new_project.py` | 新建 v4 项目或加一门课：目录、`references/catalog.json`、配置（含 `reference_anchor`）、制作记录、`AGENTS.md` |
 | 读教材 | `scripts/textbook.py` | 看书签目录、判断有无文字层；按页渲染成图，附文字层或 OCR 供检索 |
 | 盘点 | `scripts/new_materials.py` | 只列出还没处理过的材料（按 SHA-256 前 12 位比对记录） |
 | 抽取 | `scripts/extract_docx.py` | 转写 DOCX 拆成约 1 万 token 的文字块，并抽出全部嵌图（DrawingML 和 VML 两种） |
 | 看图 | `scripts/contact_sheet.py` | 20 图一张总览、坐标网格、按清单裁原图 |
-| 构建 | `scripts/build_lecture.py` | Markdown → HTML 底稿（MathML 公式、语义块、练习折叠答案、中文字体子集） |
-| 阅读器 | `scripts/reader/derive.py` | 底稿 → 读者打开的页面（荧光、概念关系、智慧区、公式区） |
+| 编译底稿 | `scripts/build_lecture.py` | Markdown → HTML 底稿（MathML 公式、语义块、练习折叠答案、中文字体子集） |
+| v4 书刊壳 | `scripts/build_hybrid.py` | 底稿 → 响应式书刊交付页（五大色块、三层标题、3× 灯箱、三档折叠、4 重 MathML Core 自动净化） |
+| 全自动门禁 | `scripts/audit_lecture.py` | 7 维一体门禁：锚点校验、格式/覆盖/基线硬阈值、MathML 6 红线、隐私拦截、Playwright 四视口 0 溢出 + 756px 抽样图 |
+| 旧版阅读器 | `scripts/reader/derive.py` | 兼容维护旧版 v2 三栏页（荧光、概念关系、智慧区、公式区） |
 | 全部重建 | `scripts/build_all.py` | 一条命令从源稿重建所有课程，用来验证可复现 |
 | 题库 | `scripts/exam_bank.py` | 历年卷分卷拼成真题题库，运行每卷的独立验算脚本，统计范围与知识点（见 [`references/exam-bank.md`](references/exam-bank.md)） |
 | 覆盖 | `scripts/coverage_check.py` | 核对覆盖表：教材每个例题、习题、定义、定理都有讲义位置，且位置真实存在 |

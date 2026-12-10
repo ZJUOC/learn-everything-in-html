@@ -1,0 +1,2449 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-mode="exam" data-anchor="tint">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>{{TITLE}}</title>
+<link href="data:," rel="icon" />
+<style>
+@font-face {
+  font-family: "Anthropic Serif";
+  src: url("{{ASSET_PREFIX}}/物理字体/AnthropicSerif.woff2") format("woff2");
+  font-weight: 300 800;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Anthropic Sans";
+  src: url("{{ASSET_PREFIX}}/物理字体/AnthropicSans.woff2") format("woff2");
+  font-weight: 300 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --bg: #faf9f6;
+  --paper: #ffffff;
+  --subtle: #f5f3ee;
+  --ink: #1e232b;
+  --ink-2: #4b5563;
+  --muted: #767f8d;
+  --line: #e8e5dd;
+  --line-2: #d6d2c7;
+
+  /* 克制的数学符号墨色（仅着色关键公式符号与曲线，不加花哨底块） */
+  --ca: #b44318;
+  --cb: #945908;
+  --cc: #0f766e;
+  --cxi: #563d9c;
+  --ceta: #1c6596;
+  --cok: #186f46;
+  --cwarn: #a6263c;
+
+  --serif: "Anthropic Serif", "Songti SC", "Noto Serif SC", Georgia, serif;
+  --sans: "Anthropic Sans", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", sans-serif;
+  --mono: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --fs: 17.5px;
+}
+
+/* 桌面端字号档位（>=1241px 精细指针） */
+html[data-fsize="sm"] { --fs: 16px; }
+html[data-fsize="lg"] { --fs: 19.8px; }
+html[data-fsize="xl"] { --fs: 22px; }
+
+/* 针对高像素密度平板视口（<=1240px，覆盖 iPad mini 8 横屏 1158px / 竖屏 756px / mini 7 竖屏 744px，兼容触控、Apple Pencil 与外接妙控键盘）放大基准字号 */
+@media (any-pointer: coarse) and (min-width: 901px), (min-width: 901px) and (max-width: 1240px) {
+  :root { --fs: 23.2px; }
+  html[data-fsize="sm"] { --fs: 20.5px; }
+  html[data-fsize="md"] { --fs: 23.2px; }
+  html[data-fsize="lg"] { --fs: 25.8px; }
+  html[data-fsize="xl"] { --fs: 28.4px; }
+}
+@media (any-pointer: coarse) and (min-width: 601px) and (max-width: 900px), (min-width: 601px) and (max-width: 900px) {
+  :root { --fs: 22px; }
+  html[data-fsize="sm"] { --fs: 19.6px; }
+  html[data-fsize="md"] { --fs: 22px; }
+  html[data-fsize="lg"] { --fs: 24.4px; }
+  html[data-fsize="xl"] { --fs: 26.8px; }
+}
+@media (any-pointer: coarse) and (max-width: 600px), (max-width: 600px) {
+  :root { --fs: 18.8px; }
+  html[data-fsize="sm"] { --fs: 17px; }
+  html[data-fsize="md"] { --fs: 18.8px; }
+  html[data-fsize="lg"] { --fs: 20.8px; }
+  html[data-fsize="xl"] { --fs: 22.8px; }
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html {
+  scroll-behavior: auto;
+  scroll-padding-top: 76px;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: var(--fs);
+  line-height: 1.86;
+  -webkit-font-smoothing: antialiased;
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+/* 抗视觉拥挤模式（拉开行距、字距与段距，减少垂直串行与侧向拥挤） */
+html[data-crowd="wide"] body {
+  line-height: 2.06;
+  letter-spacing: 0.028em;
+}
+html[data-crowd="wide"] .page p,
+html[data-crowd="wide"] .page li {
+  margin-top: 0.98em;
+  margin-bottom: 0.98em;
+}
+html[data-crowd="wide"] .lc-step:has(> .lc-tag) {
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+html[data-crowd="wide"] .lc-sub {
+  margin-top: 6px;
+}
+button, summary, a, input, .sym, .opt {
+  touch-action: manipulation;
+}
+
+/* 极简顶栏 + 2px 空间阅读进度线（移除 sticky 层多余 3D transform，防止 iPadOS WebKit 双指捏合缩放时粘性基准漂移） */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: rgba(250, 249, 246, 0.93);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--line);
+  font-family: var(--sans);
+}
+/* iPadOS Chrome (CriOS) WKWebView 容器内关闭高开销 backdrop-filter，改用高不透明纸色防掉帧与滚动残影 */
+html[data-crios="1"] .topbar,
+html[data-crios="1"] .toc {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background: rgba(250, 249, 246, 0.985);
+}
+html[data-crios="1"] #spotHud {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background: rgba(24, 28, 36, 0.97);
+}
+.read-prog {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: transparent;
+  pointer-events: none;
+  overflow: hidden;
+}
+.read-prog-bar {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--cxi), var(--ceta));
+  transition: width 0.08s linear;
+}
+.topbar-inner {
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 8px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 180px;
+}
+.toc-open-btn {
+  display: none;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--line-2);
+  background: var(--paper);
+  color: var(--ink);
+  font: 600 12px var(--sans);
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.crumb {
+  font-size: 13px;
+  color: var(--muted);
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.crumb strong { color: var(--ink); font-weight: 600; }
+.crumb-home {
+  color: var(--muted);
+  text-decoration: none;
+  border-bottom: 1px dotted var(--line-2);
+}
+.crumb-home:hover { color: var(--ink); border-bottom-style: solid; }
+
+.topbar-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+@media (min-width: 601px) {
+  .topbar-inner,
+  .topbar-controls {
+    flex-wrap: nowrap;
+  }
+  .topbar-left {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .topbar-controls {
+    flex-shrink: 0;
+  }
+}
+@media (max-width: 900px) {
+  .crumb-pfx { display: none; }
+}
+@media (max-width: 600px) {
+  .topbar-left { flex: 1 1 100%; }
+  .topbar-controls { width: 100%; justify-content: space-between; }
+}
+.assist-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  position: relative;
+}
+.assist-btn {
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink-2);
+  font: 500 12px var(--sans);
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+@media (hover: hover) {
+  .assist-btn:hover { color: var(--ink); border-color: var(--line-2); }
+}
+.assist-btn:active { transform: scale(0.98); }
+.assist-btn.active {
+  background: #f2eefb;
+  border-color: #d7ccf2;
+  color: var(--cxi);
+  font-weight: 600;
+}
+.typo-pop {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 65;
+  width: 244px;
+  background: #ffffff;
+  border: 1px solid var(--line-2);
+  border-radius: 12px;
+  padding: 12px 13px;
+  box-shadow: 0 14px 34px rgba(15, 20, 30, 0.16);
+  display: none;
+  flex-direction: column;
+  gap: 10px;
+  font-family: var(--sans);
+}
+.typo-pop.open { display: flex; }
+.typo-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.typo-lbl {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.typo-opts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(56px, 1fr));
+  gap: 4px;
+  background: var(--subtle);
+  padding: 2px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+}
+.typo-opt {
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font: 500 12px var(--sans);
+  padding: 5px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+  text-align: center;
+}
+.typo-opt.active {
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+.mode-seg {
+  display: inline-flex;
+  gap: 2px;
+  background: var(--subtle);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 2px;
+}
+.mode-btn {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: 500 12px var(--sans);
+  padding: 4px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: color 0.15s, background 0.15s;
+}
+.mode-btn:hover { color: var(--ink); }
+.mode-btn.active {
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+/* 左侧轻目录（支持单章扁平与全册按章分组折叠） */
+.toc {
+  position: fixed;
+  left: max(12px, calc((100vw - 790px) / 2 - 204px));
+  top: 84px;
+  width: 184px;
+  max-height: 760px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  font-family: var(--sans);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-right: 4px;
+}
+.toc a {
+  text-decoration: none;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.48;
+  padding: 4px 0 4px 10px;
+  border-left: 1.5px solid transparent;
+  transition: color 0.14s, border-color 0.14s;
+}
+.toc a.sub {
+  padding-left: 18px;
+  font-size: 11.8px;
+}
+.toc a:hover { color: var(--ink); }
+.toc a.active {
+  color: var(--ink);
+  font-weight: 600;
+  border-left-color: var(--ink);
+}
+.toc-group { display: flex; flex-direction: column; margin-bottom: 2px; }
+.toc-g-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+}
+.toc-g-head a.toc-ch {
+  flex: 1;
+  font-weight: 600;
+  font-size: 12.2px;
+  color: var(--ink-2);
+  padding: 4px 0 4px 9px;
+}
+.toc-g-head a.toc-ch.active { color: var(--ink); border-left-color: var(--ink); }
+.toc-tgl {
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 10px;
+  padding: 3px 5px;
+  cursor: pointer;
+  line-height: 1;
+  transform: rotate(-90deg);
+  transition: transform 0.14s, color 0.14s;
+}
+.toc-group.open .toc-tgl { transform: rotate(0deg); color: var(--ink-2); }
+.toc-g-body {
+  display: none;
+  flex-direction: column;
+  gap: 1px;
+  margin-bottom: 3px;
+}
+.toc-group.open .toc-g-body { display: flex; }
+.toc-drawer-head {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 10px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.toc-drawer-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.toc-pin-btn {
+  display: none;
+  border: 1px solid var(--line-2);
+  background: var(--paper);
+  color: var(--ink-2);
+  font: 600 12px var(--sans);
+  padding: 5px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+body.toc-pinned .toc-pin-btn {
+  background: #f2eefb;
+  border-color: #d7ccf2;
+  color: var(--cxi);
+}
+.toc-close-btn {
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink-2);
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+#tocMask {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 70;
+  background: rgba(15, 20, 30, 0.28);
+  display: none;
+}
+body.toc-open #tocMask { display: block; }
+
+/* 正文画布（桌面宽屏居中，平板横竖屏全幅对称铺满、彻底消灭右侧留白浪费） */
+.page {
+  max-width: 820px;
+  margin: 24px auto calc(96px + env(safe-area-inset-bottom, 0px));
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 46px 58px 72px;
+  overflow-x: clip;
+}
+
+/* <=1240px（覆盖 iPad mini 8 横屏 1158px 与竖屏 756px）：默认收起侧栏目录、全幅对称利用屏幕宽度 */
+@media (max-width: 1240px) {
+  .toc-open-btn { display: inline-flex; }
+  .toc-drawer-head { display: flex; }
+  .toc {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 75;
+    width: min(300px, 82vw);
+    max-height: none;
+    background: rgba(250, 249, 246, 0.97);
+    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(16px);
+    border-right: 1px solid var(--line-2);
+    box-shadow: 12px 0 36px rgba(15, 20, 30, 0.14);
+    padding: calc(18px + env(safe-area-inset-top, 0px)) 16px calc(24px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 16px));
+    transform: translateX(-105%);
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    -webkit-overflow-scrolling: touch;
+  }
+  body.toc-open .toc { transform: translateX(0); }
+  .toc a {
+    font-size: 15px;
+    padding: 9px 6px 9px 12px;
+  }
+  .toc a.sub {
+    font-size: 14px;
+    padding-left: 22px;
+  }
+  .page {
+    max-width: none;
+    margin: 12px 14px calc(92px + env(safe-area-inset-bottom, 0px));
+    padding: 30px 36px 56px;
+  }
+  .topbar-inner {
+    max-width: none;
+    margin: 0 14px;
+    padding: 8px 6px;
+  }
+}
+
+/* 平板横屏 (960px–1240px，含 iPad mini 8 横屏 1158px) 支持一键「固定侧栏」，固定后正文仍向右铺满至 14px 零浪费 */
+@media (min-width: 960px) and (max-width: 1240px) {
+  .toc-pin-btn { display: inline-flex; }
+  body.toc-pinned #tocMask { display: none !important; }
+  body.toc-pinned .toc-close-btn { display: none; }
+  body.toc-pinned .toc {
+    transform: translateX(0);
+    top: 62px;
+    width: 196px;
+    box-shadow: none;
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border-right: 0;
+    z-index: 25;
+    padding: 12px 8px 24px max(12px, env(safe-area-inset-left, 12px));
+  }
+  body.toc-pinned .toc-drawer-head {
+    padding-bottom: 6px;
+    margin-bottom: 6px;
+    font-size: 12.5px;
+  }
+  body.toc-pinned .toc a {
+    font-size: 13.5px;
+    padding: 5px 4px 5px 10px;
+  }
+  body.toc-pinned .toc a.sub {
+    font-size: 12.5px;
+    padding-left: 18px;
+  }
+  body.toc-pinned .page {
+    margin-left: 214px;
+    margin-right: 14px;
+    padding: 28px 30px 54px;
+  }
+}
+
+/* 平板竖屏（含 iPad mini 8 竖屏 756px 与 iPad mini 7 竖屏 744px：紧凑 10px 外框，最大化有效阅读行宽） */
+@media (max-width: 900px) {
+  .page {
+    margin: 10px 10px calc(92px + env(safe-area-inset-bottom, 0px));
+    padding: 24px 22px 50px;
+  }
+  .topbar-inner {
+    margin: 0 10px;
+    padding: 7px 4px;
+    gap: 8px;
+  }
+}
+/* 分屏 Split View (507px) / Slide Over (375px) / 手机 */
+@media (max-width: 600px) {
+  .page {
+    margin: 6px 8px calc(88px + env(safe-area-inset-bottom, 0px));
+    padding: 20px 15px 44px;
+  }
+  .topbar-inner {
+    margin: 0 8px;
+    padding: 7px 4px;
+    gap: 6px;
+  }
+}
+
+.page a {
+  color: var(--ceta);
+  text-decoration: none;
+  border-bottom: 1px dotted rgba(28, 101, 150, 0.38);
+}
+.page a:hover { border-bottom-style: solid; }
+.chapter + .chapter {
+  margin-top: 64px;
+  padding-top: 42px;
+  border-top: 2px solid var(--line-2);
+}
+.book-footer {
+  margin-top: 56px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+  font-family: var(--sans);
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.75;
+}
+.tbl-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  margin: 14px 0 18px;
+}
+.tbl-wrap table.clean { margin: 0; }
+
+.meta-ch {
+  font-family: var(--sans);
+  font-size: 0.75em;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+h1 {
+  font-size: 1.72em;
+  line-height: 1.34;
+  margin: 0 0 14px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+h2 {
+  font-size: 1.26em;
+  line-height: 1.42;
+  margin: 44px 0 14px;
+  padding-top: 28px;
+  border-top: 1px solid var(--line);
+  font-weight: 700;
+}
+h3 {
+  font-size: 1.04em;
+  line-height: 1.5;
+  margin: 26px 0 10px;
+  font-weight: 700;
+}
+@media (max-width: 600px) {
+  h1 { font-size: 1.45em; }
+  h2 { font-size: 1.15em; margin-top: 32px; padding-top: 20px; }
+}
+p { margin: 0.82em 0; }
+ul, ol { margin: 0.68em 0; padding-left: 1.35em; }
+li { margin: 0.36em 0; }
+
+.ch-intro {
+  color: var(--ink-2);
+  font-size: 0.96em;
+  margin: 0 0 14px;
+}
+.notation-bar {
+  font-family: var(--sans);
+  font-size: 0.80em;
+  color: var(--ink-2);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 14px;
+  margin: 14px 0 24px;
+  line-height: 1.75;
+}
+.notation-bar strong { color: var(--ink); }
+
+.sec-badge {
+  display: inline-block;
+  font-family: var(--sans);
+  font-size: 0.54em;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--subtle);
+  padding: 2px 9px;
+  border-radius: 999px;
+  margin-left: 8px;
+  vertical-align: 3px;
+}
+.sec-badge.hot {
+  color: var(--cxi);
+  background: #f2eefb;
+}
+
+/* MathML 与公式块（补齐 WebKit / iPadOS Safari 数学字体回退链与惯性滚动） */
+math {
+  font-family: "STIX Two Math", "Latin Modern Math", "Cambria Math", math, serif;
+  font-size: 1.03em;
+}
+.mg { white-space: nowrap; }
+.eq-display {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  text-align: center;
+  margin: 14px 0;
+  padding: 6px 4px;
+  scrollbar-width: thin;
+}
+.eq-box {
+  margin: 16px 0;
+  padding: 12px 16px;
+  background: var(--bg);
+  border-radius: 8px;
+  text-align: center;
+  font-size: 1.06em;
+  line-height: 1.7;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+@media (max-width: 600px) {
+  .eq-box { font-size: 0.96em; padding: 10px 12px; }
+}
+.dim { opacity: 0.36; transition: opacity 0.2s; cursor: pointer; }
+@media (hover: hover) {
+  .dim:hover { opacity: 0.92; }
+}
+.dim.peek { opacity: 0.92; }
+
+/* 静默符号提示 + 同名符号上下文联动高亮 */
+.sym {
+  font-style: italic;
+  border-bottom: 1px dotted rgba(30, 35, 43, 0.32);
+  cursor: help;
+  border-radius: 3px;
+  transition: background-color 0.14s, box-shadow 0.14s;
+}
+@media (hover: hover) {
+  .sym:hover { border-bottom-style: solid; }
+}
+.sym.sym-linked {
+  background: rgba(86, 61, 156, 0.13);
+  box-shadow: 0 0 0 2px rgba(86, 61, 156, 0.11);
+  border-bottom-style: solid;
+  border-bottom-color: var(--cxi);
+}
+.ca { color: var(--ca); font-weight: 600; }
+.cb { color: var(--cb); font-weight: 600; }
+.cc { color: var(--cc); font-weight: 600; }
+.cxi { color: var(--cxi); font-weight: 600; }
+.ceta { color: var(--ceta); font-weight: 600; }
+
+#tip {
+  position: fixed;
+  z-index: 80;
+  max-width: 272px;
+  background: #fff;
+  color: var(--ink);
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  padding: 9px 12px;
+  box-shadow: 0 8px 22px rgba(20, 24, 32, 0.10);
+  font-family: var(--sans);
+  font-size: 12.5px;
+  line-height: 1.6;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(3px);
+  transition: opacity 0.12s, transform 0.12s;
+}
+#tip.show { opacity: 1; transform: translateY(0); }
+#tip b { font-family: var(--serif); font-size: 14px; display: block; margin-bottom: 2px; }
+#tip span { color: var(--ink-2); display: block; margin-top: 3px; font-size: 12px; }
+
+/* 四步流程卡 */
+.flow {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin: 16px 0 22px;
+  font-family: var(--sans);
+}
+@media (max-width: 900px) { .flow { grid-template-columns: 1fr 1fr; gap: 10px; } }
+@media (max-width: 400px) { .flow { grid-template-columns: 1fr; } }
+.flow-item {
+  padding: 11px 13px;
+  background: var(--bg);
+  border-top: 2px solid var(--line-2);
+  border-radius: 0 0 6px 6px;
+  font-size: 0.78em;
+  line-height: 1.56;
+  color: var(--ink-2);
+}
+.flow-item strong {
+  display: block;
+  color: var(--ink);
+  font-size: 1.06em;
+  margin-bottom: 3px;
+}
+
+/* 表格 */
+table.clean {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 14px 0 18px;
+  font-family: var(--sans);
+  font-size: 0.83em;
+}
+table.clean th, table.clean td {
+  padding: 10px 11px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+  line-height: 1.65;
+}
+table.clean th {
+  font-weight: 600;
+  color: var(--ink-2);
+  border-bottom-color: var(--line-2);
+}
+
+/* 易错提醒 */
+.pitfall {
+  margin: 16px 0;
+  padding: 12px 16px;
+  background: #fdf9f9;
+  border-left: 2.5px solid var(--cwarn);
+  font-family: var(--sans);
+  font-size: 0.83em;
+  line-height: 1.72;
+  color: var(--ink-2);
+}
+.pitfall strong { color: var(--cwarn); }
+
+/* 轻定义 / 结论条 */
+.rule-box {
+  margin: 16px 0;
+  padding: 14px 18px;
+  background: var(--bg);
+  border-left: 2.5px solid var(--ink-2);
+  border-radius: 0 8px 8px 0;
+  font-size: 0.96em;
+}
+.rule-title {
+  font-family: var(--sans);
+  font-size: 0.86em;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 6px;
+}
+.rule-box p { margin: 0.45em 0; }
+.rule-box p:last-child { margin-bottom: 0; }
+
+/* 具体例子 / 迷你算例卡（先具象、后抽象） */
+.eg-box {
+  margin: 15px 0 18px;
+  padding: 13px 18px;
+  background: #f6faf7;
+  border-left: 2.5px solid var(--cok);
+  border-radius: 0 8px 8px 0;
+  font-size: 0.95em;
+  line-height: 1.82;
+}
+.eg-title {
+  font-family: var(--sans);
+  font-size: 0.85em;
+  font-weight: 700;
+  color: var(--cok);
+  margin-bottom: 5px;
+}
+.eg-box p { margin: 0.42em 0; }
+.eg-box p:last-child { margin-bottom: 0; }
+.eg-box ul { margin: 0.35em 0; padding-left: 1.25em; }
+.eg-box li { margin: 0.28em 0; }
+
+/* 紧凑双栏路标逻辑链 + 防断行公式胶囊（专治大段灰字串行，列宽随字号弹性缩放） */
+.logic-chain {
+  margin: 14px 0 18px;
+  padding: 9px 14px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 0.93em;
+  line-height: 1.74;
+}
+.lc-step {
+  position: relative;
+  padding: 6px 4px 6px 22px;
+  color: var(--ink);
+}
+.lc-step::before {
+  content: "→";
+  position: absolute;
+  left: 0;
+  top: 6px;
+  width: 18px;
+  font-family: var(--mono);
+  font-size: 0.82em;
+  font-weight: 700;
+  color: var(--cxi);
+  text-align: center;
+}
+.lc-step:first-child::before {
+  content: "●";
+  top: 8px;
+  font-size: 0.6em;
+  color: var(--ink-2);
+}
+/* 带左侧 3–6 字路标胶囊的双栏微块模式（列宽用 em 随正文字号同步呼吸） */
+.lc-step:has(> .lc-tag) {
+  display: grid;
+  grid-template-columns: 6.2em 1fr;
+  gap: 12px;
+  align-items: baseline;
+  padding: 8px 6px;
+  border-bottom: 1px dashed rgba(214, 210, 199, 0.6);
+}
+.lc-step:has(> .lc-tag):last-child { border-bottom: 0; }
+.lc-step:has(> .lc-tag)::before { display: none; }
+.lc-tag {
+  font-family: var(--sans);
+  font-size: 0.74em;
+  font-weight: 700;
+  color: var(--cxi);
+  background: #f3effc;
+  border: 1px solid #e3daf7;
+  border-radius: 5px;
+  padding: 2px 7px;
+  text-align: center;
+  white-space: nowrap;
+  line-height: 1.48;
+}
+.lc-step:first-child > .lc-tag {
+  color: var(--ink-2);
+  background: #eef0f4;
+  border-color: #dfe3ea;
+}
+.lc-body {
+  display: block;
+  min-width: 0;
+}
+.lc-sub {
+  margin-top: 4px;
+  padding-left: 1.05em;
+  font-size: 0.96em;
+}
+.lc-sub::before {
+  content: "↳";
+  display: inline-block;
+  width: 1.05em;
+  margin-left: -1.05em;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 0.85em;
+}
+.eq-pill {
+  display: inline-block;
+  max-width: 100%;
+  white-space: nowrap;
+  background: var(--paper);
+  border: 1px solid var(--line-2);
+  border-radius: 5px;
+  padding: 1px 6px;
+  margin: 1px 1px;
+  color: var(--ink);
+  font-size: 0.97em;
+  line-height: 1.45;
+}
+/* 竖屏平板 (<=860px) 下将路标胶囊叠于正文上方，释放全幅行宽避免右侧折行锯齿 */
+@media (max-width: 860px) {
+  .lc-step:has(> .lc-tag) { grid-template-columns: 1fr; gap: 5px; padding: 9px 4px; }
+  .lc-tag { justify-self: start; }
+}
+@media (max-width: 600px) {
+  .eq-pill, .mg { white-space: normal; }
+}
+
+/* 类 ADHD 主次墨色分层与柔光骨架锚点（弱化连接虚词，凸显每句 1–3 个动作/概念落脚点） */
+html[data-anchor="tint"] .page p,
+html[data-anchor="tint"] .page li,
+html[data-anchor="tint"] .lc-body,
+html[data-anchor="contrast"] .page p,
+html[data-anchor="contrast"] .page li,
+html[data-anchor="contrast"] .lc-body {
+  color: #4e5766;
+}
+html[data-anchor="tint"] .page p strong,
+html[data-anchor="tint"] .page li strong,
+html[data-anchor="tint"] .lc-body strong,
+html[data-anchor="contrast"] .page p strong,
+html[data-anchor="contrast"] .page li strong,
+html[data-anchor="contrast"] .lc-body strong {
+  color: #121720;
+  font-weight: 680;
+}
+html[data-anchor="tint"] .page p strong,
+html[data-anchor="tint"] .page li strong,
+html[data-anchor="tint"] .lc-body strong {
+  background: linear-gradient(transparent 60%, rgba(244, 195, 77, 0.30) 60%);
+  padding: 0 2px;
+  border-radius: 2px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+html[data-anchor="tint"] .pitfall > strong:first-child {
+  color: var(--cwarn);
+  background: none;
+  padding: 0;
+}
+
+/* 逐句聚光导读模式（焦点 100% + 前后邻句 52% 局部衔接窗 + 远端 20% 降噪） */
+html[data-spot="1"] .spot-unit {
+  opacity: 0.20;
+  transition: opacity 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  html[data-spot="1"] .spot-unit:hover { opacity: 0.58; }
+}
+html[data-spot="1"] .spot-unit.spot-near {
+  opacity: 0.52;
+}
+html[data-spot="1"] .spot-unit.spot-cur,
+html[data-spot="1"] .spot-unit:has(.spot-cur) {
+  opacity: 1 !important;
+}
+html[data-spot="1"] .spot-unit.spot-cur {
+  box-shadow: -3px 0 0 var(--cxi);
+  padding-left: 8px;
+  margin-left: -8px;
+  border-radius: 4px;
+}
+html[data-spot="1"] .lc-step.spot-unit.spot-cur {
+  background: var(--paper);
+  padding-left: 6px;
+  margin-left: 0;
+  box-shadow: -3px 0 0 var(--cxi), 0 2px 8px rgba(20, 24, 35, 0.06);
+}
+html[data-spot="1"] tr.spot-unit.spot-cur {
+  box-shadow: inset 3px 0 0 var(--cxi);
+  background: #faf8ff;
+}
+
+#spotHud {
+  position: fixed;
+  left: 50%;
+  -webkit-transform: translate3d(-50%, 0, 0);
+  transform: translate3d(-50%, 0, 0);
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  z-index: 60;
+  display: none;
+  align-items: center;
+  gap: 7px;
+  max-width: calc(100vw - 24px);
+  background: rgba(30, 35, 43, 0.93);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  color: #fff;
+  font-family: var(--sans);
+  font-size: 12.5px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.20);
+  white-space: nowrap;
+}
+html[data-spot="1"] #spotHud { display: inline-flex; }
+#spotHud button {
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.11);
+  color: #fff;
+  font: 500 12px var(--sans);
+  padding: 4px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  #spotHud button:hover { background: rgba(255, 255, 255, 0.22); }
+}
+#spotHud button:active { background: rgba(255, 255, 255, 0.28); }
+#spotCount { font-family: var(--mono); font-size: 12px; color: #d8d4e8; margin: 0 3px; }
+
+/* 来龙去脉 / 逻辑推导链（旧组件兼容保留） */
+.logic-box {
+  margin: 15px 0 18px;
+  padding: 13px 16px;
+  background: #f8f7fc;
+  border-left: 2.5px solid var(--cxi);
+  border-radius: 0 8px 8px 0;
+  font-size: 0.94em;
+  line-height: 1.84;
+}
+.logic-title {
+  font-family: var(--sans);
+  font-size: 0.84em;
+  font-weight: 700;
+  color: var(--cxi);
+  margin-bottom: 6px;
+}
+.logic-box p { margin: 0.45em 0; }
+.logic-box p:last-child { margin-bottom: 0; }
+.logic-box ol, .logic-box ul { margin: 0.4em 0; padding-left: 1.25em; }
+.logic-box li { margin: 0.35em 0; }
+
+/* 轻折叠（按考场速通 / 标准 / 深入理解逐级展开） */
+.fold {
+  margin: 13px 0;
+  border-left: 2px solid var(--line);
+  padding-left: 14px;
+}
+.fold-btn {
+  border: 0;
+  background: none;
+  padding: 3px 0 3px 1.25em;
+  position: relative;
+  font-family: var(--sans);
+  font-size: 0.82em;
+  font-weight: 500;
+  color: var(--ceta);
+  cursor: pointer;
+  display: inline-block;
+  text-align: left;
+  line-height: 1.55;
+}
+.fold-btn:hover { text-decoration: underline; }
+.fold-btn .arr { position: absolute; left: 0; top: 0.38em; display: inline-block; font-size: 0.76em; line-height: 1; transition: transform 0.15s; }
+.fold.open .fold-btn .arr { transform: rotate(90deg); }
+.fold-body {
+  display: none;
+  padding: 8px 0 4px;
+  font-size: 0.95em;
+  color: var(--ink);
+  line-height: 1.84;
+}
+.fold.open .fold-body { display: block; }
+.fold-body p { margin: 0.55em 0; }
+
+/* 原图样式 + 点击放大 */
+figure.pic {
+  margin: 16px 0;
+  text-align: center;
+}
+figure.pic img {
+  max-width: min(100%, 540px);
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  padding: 8px;
+  cursor: zoom-in;
+}
+figure.pic figcaption {
+  margin-top: 6px;
+  font-family: var(--sans);
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+dialog#zoomDlg {
+  border: 1px solid var(--line-2);
+  border-radius: 14px;
+  padding: 14px 16px 16px;
+  width: min(96vw, 1360px);
+  max-width: 96vw;
+  max-height: 94vh;
+  max-height: 94dvh;
+  background: #fff;
+  box-shadow: 0 22px 64px rgba(0, 0, 0, 0.30);
+  overflow: hidden;
+}
+dialog#zoomDlg[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+dialog#zoomDlg::backdrop { background: rgba(15, 20, 30, 0.62); }
+.zoom-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-family: var(--sans);
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.zoom-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.zoom-pct {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  color: var(--ink-2);
+  min-width: 44px;
+  text-align: center;
+}
+.zoom-stage {
+  flex: 1 1 auto;
+  min-height: 220px;
+  max-height: 74vh;
+  max-height: 74dvh;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fafaf8;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px;
+  touch-action: pan-x pan-y pinch-zoom;
+}
+.zoom-stage.zoomed {
+  display: block;
+}
+dialog#zoomDlg img {
+  display: block;
+  margin: 0 auto;
+  width: 100%;
+  height: auto;
+  max-height: 70vh;
+  max-height: 70dvh;
+  object-fit: contain;
+  cursor: zoom-in;
+  transition: width 0.14s ease;
+}
+.zoom-stage.zoomed img {
+  max-height: none;
+  height: auto;
+  object-fit: initial;
+  cursor: zoom-out;
+}
+dialog#zoomDlg .zcap {
+  font-family: var(--sans);
+  font-size: 13.5px;
+  color: var(--ink-2);
+  text-align: center;
+  line-height: 1.6;
+}
+dialog#zoomDlg .zcap figcaption::after { display: none; }
+dialog#zoomDlg button {
+  border: 1px solid var(--line-2);
+  background: var(--bg);
+  color: var(--ink);
+  font: 600 13px var(--sans);
+  padding: 6px 13px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+dialog#zoomDlg button:hover { border-color: var(--ink-2); }
+dialog#zoomDlg button.z-close {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+
+/* 可选交互图示容器样式 */
+.fig-wrap { padding: 10px 0 4px; font-family: var(--sans); }
+.preset-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.pbtn {
+  border: 1px solid var(--line-2); background: var(--paper); color: var(--ink-2);
+  font: 500 12px var(--sans); padding: 4px 9px; border-radius: 6px; cursor: pointer;
+}
+.pbtn.active { background: var(--ink); border-color: var(--ink); color: #fff; }
+.fig-grid { display: grid; grid-template-columns: 0.9fr 1.25fr; gap: 16px; align-items: center; }
+@media (max-width: 900px) { .fig-grid { grid-template-columns: 1fr; gap: 14px; } }
+.sl-row { display: grid; grid-template-columns: 36px 1fr 30px; align-items: center; gap: 8px; margin: 6px 0; font-size: 12.5px; }
+.sl-row label { font-family: var(--serif); font-style: italic; font-weight: 600; }
+.sl-row input { width: 100%; accent-color: var(--ink); }
+.sl-row span { text-align: right; font-family: var(--mono); font-size: 12px; }
+.sl-dim { opacity: 0.35; pointer-events: none; }
+.fig-canvas {
+  width: 100%; height: 230px; display: block;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 8px; cursor: crosshair;
+}
+.fig-cap {
+  display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  margin-top: 6px; font-size: 11.5px; color: var(--muted);
+}
+
+/* 例题卡片 */
+.ex {
+  margin: 18px 0 22px;
+  padding: 20px 22px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.ex-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-family: var(--sans);
+  margin-bottom: 8px;
+}
+.ex-title { font-size: 0.94em; font-weight: 700; color: var(--ink); }
+.ex-src { font-size: 0.76em; color: var(--muted); font-weight: 400; margin-left: 6px; }
+.ex-mode { display: inline-flex; gap: 10px; font-size: 0.78em; }
+.ex-mode button { border: 0; background: none; padding: 0; color: var(--muted); cursor: pointer; font: inherit; }
+.ex-mode button.active { color: var(--ink); font-weight: 600; border-bottom: 1.5px solid var(--ink); }
+
+.step { padding: 11px 0; border-top: 1px solid var(--line); }
+.step-h { font-family: var(--sans); font-size: 0.84em; font-weight: 700; color: var(--ink); margin-bottom: 5px; }
+.step-b { font-size: 0.96em; line-height: 1.85; }
+.step-b p { margin: 0.4em 0; }
+.step-gate { display: none; font-family: var(--sans); font-size: 0.80em; color: var(--ink-2); }
+.step-actions { display: flex; gap: 12px; align-items: center; margin-top: 6px; }
+.btn-go {
+  border: 1px solid var(--ink); background: var(--ink); color: #fff;
+  font: 500 0.92em var(--sans); padding: 5px 12px; border-radius: 6px; cursor: pointer;
+}
+.btn-h { border: 0; background: none; color: var(--muted); font: 500 0.92em var(--sans); cursor: pointer; padding: 3px 0; }
+.btn-h:hover { color: var(--ink); }
+.hint { display: none; margin-top: 5px; font-size: 0.92em; color: var(--cb); }
+.hint.show { display: block; }
+
+.ex.stepwise .step.hide { display: none; }
+.ex.stepwise .step.wait .step-b { display: none; }
+.ex.stepwise .step.wait .step-gate { display: block; }
+
+/* 随堂快测 */
+.drill {
+  margin: 16px 0 20px;
+  padding: 14px 18px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+}
+.drill-head {
+  font-family: var(--sans);
+  font-size: 0.82em;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 6px;
+}
+.drill-src { font-weight: 400; color: var(--muted); margin-left: 6px; font-size: 0.88em; }
+.opts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 9px; font-family: var(--sans); }
+.opt {
+  border: 1px solid var(--line-2); background: var(--bg); color: var(--ink);
+  font: 500 0.82em var(--sans); padding: 7px 13px; border-radius: 7px; cursor: pointer;
+}
+.opt:hover { border-color: var(--ink-2); }
+.opt.ok { border-color: var(--cok); background: #edf8f2; color: var(--cok); font-weight: 600; }
+.opt.no { border-color: var(--cwarn); background: #fdf1f3; color: var(--cwarn); }
+.fb {
+  display: none; margin-top: 9px; font-family: var(--sans);
+  font-size: 0.82em; color: var(--ink-2); line-height: 1.65;
+}
+.fb.show { display: block; }
+
+/* 练习题块（纯 提示 / 解析，绝不剧透） */
+.practice {
+  margin: 18px 0;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+}
+.p-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-family: var(--sans);
+  margin-bottom: 8px;
+}
+.p-title { font-size: 0.94em; font-weight: 700; color: var(--ink); }
+.p-meta { font-size: 0.74em; color: var(--muted); }
+.practice details {
+  margin-top: 10px;
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+.practice summary {
+  font-family: var(--sans);
+  font-size: 0.82em;
+  font-weight: 600;
+  color: var(--ink-2);
+  cursor: pointer;
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.practice summary::-webkit-details-marker { display: none; }
+.practice summary::before { content: "▸"; font-size: 0.78em; transition: transform 0.14s; display: inline-block; }
+.practice details[open] summary::before { transform: rotate(90deg); }
+.practice summary:hover { color: var(--ink); }
+.practice .det-body {
+  margin-top: 8px;
+  font-size: 0.95em;
+  line-height: 1.85;
+  color: var(--ink);
+}
+.score-note {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+  font-family: var(--sans);
+  font-size: 0.80em;
+  color: var(--ink-2);
+}
+
+/* iPadOS Safari & Chrome / 平板视口人体工学热区与控件比例增强（兼容手指触控、Apple Pencil 与妙控键盘） */
+@media (any-pointer: coarse), (max-width: 1240px) {
+  .toc-open-btn,
+  .assist-btn,
+  .mode-btn {
+    min-height: 38px;
+    padding: 6px 13px;
+    font-size: 13.5px;
+    white-space: nowrap;
+  }
+  .crumb { font-size: 14px; }
+  .typo-pop { width: 272px; padding: 13px 14px; }
+  .typo-lbl { font-size: 12.5px; }
+  .typo-opt {
+    min-height: 38px;
+    font-size: 13.5px;
+  }
+  .fold-btn {
+    min-height: 40px;
+    padding: 7px 4px 7px 1.25em;
+    font-size: 0.84em;
+  }
+  .fold-btn .arr { top: 0.56em; }
+  .pbtn,
+  .opt,
+  .btn-go {
+    min-height: 40px;
+    padding: 8px 15px;
+    font-size: 0.84em;
+  }
+  .btn-h,
+  .ex-mode button {
+    min-height: 38px;
+    padding: 6px 6px;
+  }
+  .practice summary {
+    min-height: 40px;
+    padding: 6px 4px;
+    font-size: 0.84em;
+  }
+  figure.pic img {
+    max-width: min(100%, 660px);
+  }
+  figure.pic figcaption {
+    font-size: 0.74em;
+  }
+  #tip {
+    max-width: 320px;
+    font-size: 14.5px;
+    padding: 11px 14px;
+  }
+  #tip b { font-size: 16px; }
+  #tip span { font-size: 13.5px; }
+  .sym {
+    padding: 2px 3px;
+    margin: -2px -3px;
+  }
+  .sl-row {
+    grid-template-columns: 42px 1fr 38px;
+    margin: 10px 0;
+    font-size: 14.5px;
+  }
+  .sl-row span { font-size: 13.5px; }
+  .sl-row input[type="range"] {
+    height: 32px;
+  }
+  .fig-canvas {
+    height: 264px;
+    touch-action: pan-y pinch-zoom;
+  }
+  .fig-cap { font-size: 13px; }
+  #spotHud {
+    padding: 8px 16px;
+    gap: 9px;
+    font-size: 14px;
+  }
+  #spotHud button {
+    min-height: 40px;
+    padding: 7px 15px;
+    font-size: 14px;
+  }
+  #spotCount { font-size: 13.5px; }
+  dialog#zoomDlg button {
+    min-height: 40px;
+    padding: 7px 14px;
+    font-size: 14px;
+  }
+}
+/* 竖屏平板 (601px–900px) 顶栏紧凑单行恒高，杜绝滚动切章时顶栏换行引起整页上下跳动 */
+@media (min-width: 601px) and (max-width: 900px) {
+  .toc-open-btn,
+  .assist-btn,
+  .mode-btn {
+    min-height: 36px;
+    padding: 5px 10px;
+    font-size: 12.8px;
+  }
+  .topbar-controls { gap: 6px; }
+  .ex, .practice { padding: 16px 17px; }
+}
+@media (max-width: 600px) {
+  .toc-open-btn,
+  .assist-btn,
+  .mode-btn {
+    min-height: 35px;
+    padding: 5px 9px;
+    font-size: 12.2px;
+  }
+  .ex, .practice { padding: 14px 14px; }
+}
+
+@media print {
+  .topbar, .toc, #tocMask, #spotHud { display: none !important; }
+  .page { margin: 0; border: 0; padding: 0; max-width: none; }
+  .fold-body, .ex .step, .ex .step-b { display: block !important; }
+  .ex .step-gate { display: none !important; }
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <button class="toc-open-btn" id="tocBtn" type="button" aria-label="打开章节目录" aria-expanded="false">☰ 目录</button>
+      <div class="crumb"><span class="crumb-pfx">{{CRUMB_COURSE}} · </span><strong id="crumbCur">{{CRUMB_CURRENT}}</strong></div>
+    </div>
+    <div class="topbar-controls">
+      <div class="assist-seg" aria-label="阅读辅助">
+        <button class="assist-btn active" id="anchorBtn" type="button" title="切换主次墨色对比与柔光骨架词">锚点: 柔光</button>
+        <button class="assist-btn" id="spotBtn" type="button" title="屏蔽远端干扰并保留邻句衔接，按 ↑/↓ 或轻触逐句推进（快捷键 F）">聚光导读</button>
+        <button class="assist-btn" id="typoBtn" type="button" aria-expanded="false" title="个体化行距、字距与字号调节">Aa</button>
+        <div class="typo-pop" id="typoPop" role="dialog" aria-label="排版微调">
+          <div class="typo-row">
+            <div class="typo-lbl">行距与字距（防串行）</div>
+            <div class="typo-opts">
+              <button class="typo-opt active" type="button" data-crowd-opt="normal">标准</button>
+              <button class="typo-opt" type="button" data-crowd-opt="wide">舒朗宽距</button>
+            </div>
+          </div>
+          <div class="typo-row">
+            <div class="typo-lbl">正文字号（随设备自适应放大）</div>
+            <div class="typo-opts">
+              <button class="typo-opt" type="button" data-fsize-opt="sm">紧凑</button>
+              <button class="typo-opt active" type="button" data-fsize-opt="md">标准</button>
+              <button class="typo-opt" type="button" data-fsize-opt="lg">大字</button>
+              <button class="typo-opt" type="button" data-fsize-opt="xl">特大</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="mode-seg" role="tablist" aria-label="展开程度">
+        <button class="mode-btn active" data-m="exam" type="button">考场速通</button>
+        <button class="mode-btn" data-m="std" type="button">标准</button>
+        <button class="mode-btn" data-m="deep" type="button">深入理解</button>
+      </div>
+    </div>
+  </div>
+  <div class="read-prog" aria-hidden="true"><div class="read-prog-bar" id="readProgBar"></div></div>
+</header>
+
+<div id="tocMask" aria-hidden="true"></div>
+<nav class="toc" id="tocNav" aria-label="本页目录">
+  <div class="toc-drawer-head">
+    <span>章节目录</span>
+    <div class="toc-drawer-actions">
+      <button class="toc-pin-btn" id="tocPin" type="button" title="横屏下将目录固定在左侧">固定侧栏</button>
+      <button class="toc-close-btn" id="tocClose" type="button" aria-label="关闭目录">×</button>
+    </div>
+  </div>
+{{TOC_HTML}}
+</nav>
+
+<main class="page">
+{{BODY_HTML}}
+</main>
+
+<div id="tip" role="tooltip" aria-hidden="true">
+  <b id="tH"></b>
+  <div id="tB"></div>
+  <span id="tN"></span>
+</div>
+
+<dialog id="zoomDlg">
+  <div class="zoom-bar">
+    <div class="zoom-tools">
+      <button type="button" id="zOut" aria-label="缩小">−</button>
+      <span class="zoom-pct" id="zPct">适应</span>
+      <button type="button" id="zIn" aria-label="放大">＋</button>
+      <button type="button" id="zReset">还原</button>
+    </div>
+    <button type="button" class="z-close" onclick="document.getElementById('zoomDlg').close()">关闭</button>
+  </div>
+  <div class="zoom-stage" id="zStage">
+    <img id="zImg" alt="" />
+  </div>
+  <div class="zcap" id="zCap"></div>
+</dialog>
+
+<div id="spotHud" role="region" aria-label="聚光导读控制">
+  <span>聚光</span>
+  <span id="spotCount">1 / 1</span>
+  <button type="button" id="spotPrev" title="上一句 (↑ 或 K)">↑ 上一句</button>
+  <button type="button" id="spotNext" title="下一句 (↓ 或 J)">↓ 下一句</button>
+  <button type="button" id="spotExit" title="退出聚光 (Esc)">×</button>
+</div>
+
+<script id="v3-symbols" type="application/json">{{SYMBOLS_JSON}}</script>
+
+<script>
+window.v3Hooks = { onMode: [], onFold: [] };
+
+// 0. 字符级 + 原子块级连续阅读锚点引擎（根治浏览器页面缩放、iPad Chrome 文本缩放、横竖屏旋转、Aa 字号与三档切换时的进度漂移与跳回节首）
+const ANCHOR_BLOCK_SEL = 'main h1, main h2, main h3, main p, main li, main .lc-step, main table.clean tr, main .pitfall, main .eq-display, main .eq-box, main figure.pic, main .fig-wrap';
+const mainPageEl = document.querySelector('main.page');
+let savedReadingAnchor = null;
+let lastProgrammaticY = null;
+let lastLocalToggleAt = 0;
+let lastMainW = mainPageEl ? Math.round(mainPageEl.getBoundingClientRect().width) : 0;
+let lastMainH = mainPageEl ? Math.round(mainPageEl.getBoundingClientRect().height) : 0;
+let lastWinW = window.innerWidth;
+let initialHashY = location.hash ? window.scrollY : null;
+
+function isAtProgrammaticY() {
+  return lastProgrammaticY !== null && Math.abs(window.scrollY - lastProgrammaticY) <= 4;
+}
+
+function isNodeVisibleInReadingFlow(el) {
+  if (!el || !el.isConnected || el.offsetParent === null) return false;
+  if (el.closest('details:not([open]), .fold:not(.open), .step.hide, .step.wait .step-b')) return false;
+  return true;
+}
+
+function getCaretAtPoint(x, y) {
+  try {
+    if (document.caretPositionFromPoint) {
+      const pos = document.caretPositionFromPoint(x, y);
+      if (pos && pos.offsetNode && pos.offsetNode.nodeType === 3) {
+        return { node: pos.offsetNode, offset: pos.offset };
+      }
+    }
+    if (document.caretRangeFromPoint) {
+      const rng = document.caretRangeFromPoint(x, y);
+      if (rng && rng.startContainer && rng.startContainer.nodeType === 3) {
+        return { node: rng.startContainer, offset: rng.startOffset };
+      }
+    }
+  } catch (_) {}
+  return null;
+}
+
+function normalizeCaretToGlyph(caret) {
+  if (!caret || !caret.node || !caret.node.isConnected) return null;
+  const txt = caret.node.nodeValue || '';
+  if (!txt.trim()) return null;
+  let off = Math.min(Math.max(0, caret.offset), txt.length - 1);
+  if (/\s/.test(txt[off])) {
+    let found = -1;
+    for (let d = 1; d < txt.length; d++) {
+      if (off + d < txt.length && /\S/.test(txt[off + d])) { found = off + d; break; }
+      if (off - d >= 0 && /\S/.test(txt[off - d])) { found = off - d; break; }
+    }
+    if (found < 0) return null;
+    off = found;
+  }
+  return { node: caret.node, offset: off };
+}
+
+function getCaretRect(caret) {
+  if (!caret || !caret.node || !caret.node.isConnected) return null;
+  const parent = caret.node.parentElement;
+  if (!isNodeVisibleInReadingFlow(parent)) return null;
+  const txt = caret.node.nodeValue || '';
+  if (caret.offset < 0 || caret.offset >= txt.length) return null;
+  try {
+    const rng = document.createRange();
+    rng.setStart(caret.node, caret.offset);
+    rng.setEnd(caret.node, caret.offset + 1);
+    const rect = rng.getBoundingClientRect();
+    if (rect && rect.height > 0 && rect.height < 220) return rect;
+  } catch (_) {}
+  return null;
+}
+
+function captureReadingAnchor() {
+  if (!mainPageEl || window.scrollY <= 12) return null;
+  const headerBottom = Math.round(document.querySelector('.topbar')?.getBoundingClientRect().bottom || 52);
+  const pr = mainPageEl.getBoundingClientRect();
+  const refY = headerBottom + 24;
+
+  // 优先级 1：直接探测阅读基准线处的可见字符（TextNode + charOffset），重排换行后精确锁回同一行同一字
+  const xs = [pr.left + pr.width * 0.30, pr.left + pr.width * 0.50, pr.left + pr.width * 0.16];
+  const ys = [headerBottom + 10, headerBottom + 28, headerBottom + 56, headerBottom + 92, headerBottom + 132];
+  for (const py of ys) {
+    if (py >= window.innerHeight - 24) break;
+    for (const px of xs) {
+      const hitEl = document.elementFromPoint(px, py);
+      if (!hitEl || !mainPageEl.contains(hitEl) || hitEl.closest('math')) continue;
+      const caret = normalizeCaretToGlyph(getCaretAtPoint(px, py));
+      const crect = getCaretRect(caret);
+      if (crect && crect.top >= headerBottom + 2 && crect.top <= headerBottom + 220) {
+        const blockEl = caret.node.parentElement.closest(ANCHOR_BLOCK_SEL) || caret.node.parentElement;
+        const br = blockEl.getBoundingClientRect();
+        const fallbackEl = blockEl.closest('.fold, details, .ex, .practice') || blockEl.parentElement;
+        return {
+          kind: 'caret',
+          caret,
+          savedTop: crect.top,
+          blockEl,
+          blockTop: br.top,
+          blockRatio: br.top < headerBottom + 2 ? (refY - br.top) / Math.max(1, br.height) : 0,
+          fallbackEl,
+          headerBottom,
+          refY
+        };
+      }
+    }
+  }
+
+  // 优先级 2：当基准线落在公式块、图片、画布或段间距上时，锁定顶栏下方首个可见原子块（绝不抓取被顶栏遮住的上方元素）
+  const maxTop = headerBottom + Math.max(240, window.innerHeight * 0.55);
+  const nodes = document.querySelectorAll(ANCHOR_BLOCK_SEL);
+  let straddling = null;
+  for (const el of nodes) {
+    if (!isNodeVisibleInReadingFlow(el)) continue;
+    const r = el.getBoundingClientRect();
+    if (r.height <= 0 || r.bottom <= headerBottom + 12) continue;
+    const fallbackEl = el.closest('.fold, details, .ex, .practice') || el.parentElement;
+    if (r.top >= headerBottom + 2 && r.top <= maxTop) {
+      return { kind: 'block', blockEl: el, blockTop: r.top, blockRatio: 0, fallbackEl, headerBottom, refY };
+    }
+    if (r.top < headerBottom + 2 && !straddling) {
+      straddling = {
+        kind: 'block',
+        blockEl: el,
+        blockTop: r.top,
+        blockRatio: (refY - r.top) / Math.max(1, r.height),
+        fallbackEl,
+        headerBottom,
+        refY
+      };
+    }
+    if (r.top > maxTop) break;
+  }
+  return straddling;
+}
+
+function restoreReadingAnchor(snap) {
+  if (!snap) return;
+  const curHeaderBottom = Math.round(document.querySelector('.topbar')?.getBoundingClientRect().bottom || snap.headerBottom || 52);
+  const headerShift = curHeaderBottom - (snap.headerBottom || curHeaderBottom);
+  let delta = null;
+
+  if (snap.kind === 'caret' && snap.caret) {
+    const crect = getCaretRect(snap.caret);
+    if (crect) {
+      delta = crect.top - (snap.savedTop + headerShift);
+    }
+  }
+  if (delta === null && snap.blockEl && isNodeVisibleInReadingFlow(snap.blockEl)) {
+    const r2 = snap.blockEl.getBoundingClientRect();
+    if (r2.height > 0) {
+      const desiredTop = snap.blockRatio > 0
+        ? ((snap.refY + headerShift) - snap.blockRatio * r2.height)
+        : (snap.blockTop + headerShift);
+      delta = r2.top - desiredTop;
+    }
+  }
+  if (delta === null && snap.fallbackEl && isNodeVisibleInReadingFlow(snap.fallbackEl)) {
+    const rf = snap.fallbackEl.getBoundingClientRect();
+    delta = rf.top - (curHeaderBottom + 12);
+  }
+  if (delta !== null && Math.abs(delta) > 0.5) {
+    const nextY = Math.max(0, Math.round(window.scrollY + delta));
+    lastProgrammaticY = nextY;
+    window.scrollTo(0, nextY);
+  } else {
+    lastProgrammaticY = Math.round(window.scrollY);
+  }
+}
+
+function syncMainMetrics() {
+  if (!mainPageEl) return;
+  const r = mainPageEl.getBoundingClientRect();
+  lastMainW = Math.round(r.width);
+  lastMainH = Math.round(r.height);
+  lastWinW = window.innerWidth;
+}
+
+function withScrollLock(mutateFn) {
+  const snap = (savedReadingAnchor && isAtProgrammaticY())
+    ? savedReadingAnchor
+    : (captureReadingAnchor() || savedReadingAnchor);
+  if (snap) savedReadingAnchor = snap;
+  mutateFn();
+  restoreReadingAnchor(snap);
+  syncMainMetrics();
+}
+
+function clearStaleHash() {
+  if (location.hash && window.history && history.replaceState) {
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (_) {}
+  }
+}
+
+let isPinching = false;
+let pinchCoolTimer = 0;
+window.addEventListener('touchstart', e => {
+  if (e.touches && e.touches.length >= 2) {
+    isPinching = true;
+    if (pinchCoolTimer) { clearTimeout(pinchCoolTimer); pinchCoolTimer = 0; }
+  }
+}, { passive: true });
+window.addEventListener('touchend', e => {
+  if (!e.touches || e.touches.length < 2) {
+    if (pinchCoolTimer) clearTimeout(pinchCoolTimer);
+    pinchCoolTimer = setTimeout(() => { isPinching = false; pinchCoolTimer = 0; }, 160);
+  }
+}, { passive: true });
+window.addEventListener('touchcancel', () => { isPinching = false; }, { passive: true });
+window.addEventListener('wheel', () => { lastProgrammaticY = null; }, { passive: true });
+window.addEventListener('touchmove', e => {
+  if (!e.touches || e.touches.length < 2) lastProgrammaticY = null;
+}, { passive: true });
+if (mainPageEl) {
+  mainPageEl.addEventListener('click', e => {
+    if (e.target.closest('.fold-btn, summary, .btn-go, [data-em], [data-h], .opt')) {
+      lastLocalToggleAt = performance.now();
+    }
+  }, true);
+}
+if (mainPageEl && typeof ResizeObserver !== 'undefined') {
+  const mainRO = new ResizeObserver(() => {
+    if (isPinching || (window.visualViewport && window.visualViewport.scale > 1.02)) return;
+    const r = mainPageEl.getBoundingClientRect();
+    const curW = Math.round(r.width);
+    const curH = Math.round(r.height);
+    const curWinW = window.innerWidth;
+    const widthChanged = Math.abs(curW - lastMainW) >= 2 || Math.abs(curWinW - lastWinW) >= 2;
+    const heightChanged = Math.abs(curH - lastMainH) >= 4;
+    lastMainW = curW;
+    lastMainH = curH;
+    lastWinW = curWinW;
+    if (!widthChanged && !heightChanged) return;
+    if (!widthChanged && (performance.now() - lastLocalToggleAt < 450)) {
+      syncReadProg();
+      return;
+    }
+    if (savedReadingAnchor && window.scrollY > 12) {
+      restoreReadingAnchor(savedReadingAnchor);
+    }
+    syncReadProg();
+  });
+  mainRO.observe(mainPageEl);
+}
+
+// 1. 阅读档位：exam(考场速通) / std(标准) / deep(深入理解)
+const rank = { exam: 1, std: 2, deep: 3 };
+function setMode(m) {
+  withScrollLock(() => {
+    document.documentElement.setAttribute('data-mode', m);
+    document.querySelectorAll('.mode-btn').forEach(b => b.classList.toggle('active', b.dataset.m === m));
+    const r = rank[m] || 1;
+    document.querySelectorAll('.fold').forEach(f => {
+      const need = rank[f.dataset.min || 'std'] || 2;
+      f.classList.toggle('open', r >= need);
+    });
+    window.v3Hooks.onMode.forEach(fn => fn(m, r));
+  });
+}
+document.querySelectorAll('.mode-btn').forEach(b => b.addEventListener('click', () => setMode(b.dataset.m)));
+
+document.querySelectorAll('.fold-btn').forEach(b => {
+  b.addEventListener('click', () => {
+    const fold = b.parentElement;
+    fold.classList.toggle('open');
+    window.v3Hooks.onFold.forEach(fn => fn(fold, fold.classList.contains('open')));
+  });
+});
+
+// 2. 静默符号提示 + 同名符号上下文联动高亮（适配 iPad Safari visualViewport 防贴边裁切）
+const symNode = document.getElementById('v3-symbols');
+const dict = symNode ? JSON.parse(symNode.textContent || '{}') : {};
+const tip = document.getElementById('tip');
+let activeSymEl = null;
+let tipShownAt = 0;
+let tipScrollY0 = 0;
+function clearLinkedSyms() {
+  document.querySelectorAll('.sym.sym-linked').forEach(x => x.classList.remove('sym-linked'));
+}
+function showTip(el) {
+  const key = el.dataset.s;
+  const d = dict[key]; if (!d) return;
+  activeSymEl = el;
+  tipShownAt = performance.now();
+  tipScrollY0 = window.scrollY;
+  clearLinkedSyms();
+  document.querySelectorAll(`.sym[data-s="${CSS.escape ? CSS.escape(key) : key}"]`).forEach(x => x.classList.add('sym-linked'));
+  document.getElementById('tH').innerHTML = d[0] || '';
+  document.getElementById('tB').innerHTML = d[1] || '';
+  document.getElementById('tN').innerHTML = d[2] || '';
+  const r = el.getBoundingClientRect();
+  tip.classList.add('show'); tip.setAttribute('aria-hidden', 'false');
+  const vv = window.visualViewport;
+  const vw = vv ? vv.width : window.innerWidth;
+  const vh = vv ? vv.height : window.innerHeight;
+  const ox = vv ? vv.offsetLeft : 0;
+  const oy = vv ? vv.offsetTop : 0;
+  const w = tip.offsetWidth || 256, h = tip.offsetHeight || 90;
+  const left = Math.max(ox + 12, Math.min(ox + vw - w - 12, r.left + r.width / 2 - w / 2));
+  const preferTop = r.top - h - 10;
+  const top = preferTop > oy + 56 ? preferTop : Math.min(oy + vh - h - 12, r.bottom + 10);
+  tip.style.left = left + 'px';
+  tip.style.top = Math.max(oy + 12, top) + 'px';
+}
+function hideTip() {
+  activeSymEl = null;
+  clearLinkedSyms();
+  tip.classList.remove('show');
+  tip.setAttribute('aria-hidden', 'true');
+}
+document.querySelectorAll('.sym').forEach(el => {
+  el.setAttribute('tabindex', '0');
+  el.addEventListener('pointerdown', () => {
+    el._wasActive = (activeSymEl === el && tip.classList.contains('show'));
+  });
+  el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') showTip(el); });
+  el.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') hideTip(); });
+  el.addEventListener('focus', () => showTip(el));
+  el.addEventListener('blur', hideTip);
+  el.addEventListener('click', e => {
+    e.stopPropagation();
+    if (el._wasActive && !window.matchMedia('(hover: hover)').matches) {
+      el._wasActive = false;
+      hideTip();
+    } else {
+      showTip(el);
+    }
+  });
+});
+document.querySelectorAll('.dim').forEach(el => {
+  el.addEventListener('click', e => { e.stopPropagation(); el.classList.toggle('peek'); });
+});
+document.addEventListener('click', hideTip);
+window.addEventListener('scroll', () => {
+  if (isPinching) return;
+  if (
+    tip.classList.contains('show') &&
+    !window.matchMedia('(hover: hover)').matches &&
+    performance.now() - tipShownAt > 360 &&
+    Math.abs(window.scrollY - tipScrollY0) > 28
+  ) {
+    hideTip();
+  }
+}, { passive: true });
+
+// 3. 原图点击真正放大 + 无级缩放灯箱（SVG/位图均按视口拉满放大，支持 +/- 与轻触切换倍率）
+const dlg = document.getElementById('zoomDlg');
+const zStage = document.getElementById('zStage');
+const zImg = document.getElementById('zImg');
+const zPct = document.getElementById('zPct');
+let zScale = 1;
+function applyZoomScale(scale) {
+  zScale = Math.max(1, Math.min(3.5, Math.round(scale * 100) / 100));
+  if (zScale <= 1.01) {
+    zStage.classList.remove('zoomed');
+    zImg.style.width = '100%';
+    if (zPct) zPct.textContent = '适应';
+  } else {
+    zStage.classList.add('zoomed');
+    zImg.style.width = Math.round(zScale * 100) + '%';
+    if (zPct) zPct.textContent = Math.round(zScale * 100) + '%';
+  }
+}
+document.getElementById('zIn')?.addEventListener('click', () => applyZoomScale(zScale < 1.01 ? 1.6 : zScale + 0.4));
+document.getElementById('zOut')?.addEventListener('click', () => applyZoomScale(zScale <= 1.4 ? 1 : zScale - 0.4));
+document.getElementById('zReset')?.addEventListener('click', () => applyZoomScale(1));
+zImg?.addEventListener('click', () => applyZoomScale(zScale <= 1.01 ? 1.8 : 1));
+document.querySelectorAll('figure.pic img').forEach(img => {
+  img.addEventListener('click', () => {
+    zImg.src = img.src;
+    zImg.alt = img.alt;
+    applyZoomScale(1);
+    const cap = img.parentElement.querySelector('figcaption');
+    const zCap = document.getElementById('zCap');
+    zCap.innerHTML = '';
+    if (cap) zCap.appendChild(cap.cloneNode(true));
+    dlg.showModal();
+    if (zStage) { zStage.scrollTop = 0; zStage.scrollLeft = 0; }
+  });
+});
+dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+
+// 4. 自动发现全部例题，支持分步自做 / 查看全解
+const exProg = {};
+function syncEx(id) {
+  const box = document.getElementById(id); if (!box) return;
+  const k = exProg[id] || 0;
+  box.querySelectorAll('.step').forEach((s, i) => {
+    const n = i + 1;
+    s.classList.toggle('wait', n === k + 1);
+    s.classList.toggle('hide', n > k + 1);
+  });
+}
+document.querySelectorAll('.ex[id]').forEach(box => {
+  exProg[box.id] = 0;
+  if (box.classList.contains('stepwise')) syncEx(box.id);
+});
+document.querySelectorAll('[data-em]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const [id, mode] = btn.dataset.em.split(':');
+    const box = document.getElementById(id); if (!box) return;
+    box.querySelectorAll('[data-em]').forEach(b => b.classList.toggle('active', b === btn));
+    if (mode === 'all') box.classList.remove('stepwise');
+    else {
+      box.classList.add('stepwise');
+      const total = box.querySelectorAll('.step').length;
+      if ((exProg[id] || 0) >= total) exProg[id] = 0;
+      syncEx(id);
+    }
+  });
+});
+document.querySelectorAll('[data-open]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const [id, n] = btn.dataset.open.split(':');
+    exProg[id] = Math.max(exProg[id] || 0, Number(n));
+    syncEx(id);
+  });
+});
+document.querySelectorAll('[data-h]').forEach(b => b.addEventListener('click', () => {
+  const el = document.getElementById(b.dataset.h);
+  if (el) el.classList.toggle('show');
+}));
+
+// 5. 随堂快测
+document.querySelectorAll('.opt').forEach(b => b.addEventListener('click', () => {
+  const q = b.dataset.q;
+  document.querySelectorAll(`.opt[data-q="${q}"]`).forEach(x => x.classList.remove('ok', 'no'));
+  const ok = b.dataset.ok === '1';
+  b.classList.add(ok ? 'ok' : 'no');
+  const fb = document.getElementById(q + '-fb');
+  if (fb) {
+    if (b.dataset.msg) {
+      fb.innerHTML = b.dataset.msg;
+    } else {
+      let tag = fb.querySelector('.fb-tag');
+      if (!tag) {
+        tag = document.createElement('strong');
+        tag.className = 'fb-tag';
+        tag.style.marginRight = '6px';
+        fb.prepend(tag);
+      }
+      tag.textContent = ok ? '✓ 判断正确。' : '✗ 判断有误。';
+      tag.style.color = ok ? 'var(--cok)' : 'var(--cwarn)';
+    }
+    fb.classList.add('show');
+  }
+}));
+
+// 6. 左侧目录滚动高亮与章节分组自动展开
+const tocLinks = Array.from(document.querySelectorAll('.toc a[href^="#"]'));
+const tocTargets = tocLinks.map(a => document.getElementById(a.getAttribute('href').slice(1))).filter(Boolean);
+const crumbCur = document.getElementById('crumbCur');
+const chapters = Array.from(document.querySelectorAll('article.chapter[data-ch-title]'));
+
+document.querySelectorAll('.toc-tgl').forEach(btn => {
+  btn.addEventListener('click', e => {
+    e.stopPropagation();
+    const g = btn.closest('.toc-group');
+    if (g) g.classList.toggle('open');
+  });
+});
+
+let lastActiveGroup = null;
+function syncToc() {
+  if (!tocTargets.length) return;
+  let cur = tocTargets[0].id;
+  for (const el of tocTargets) {
+    if (el.getBoundingClientRect().top <= 135) cur = el.id;
+  }
+  let activeLink = null;
+  tocLinks.forEach(a => {
+    const on = a.getAttribute('href') === '#' + cur;
+    a.classList.toggle('active', on);
+    if (on) activeLink = a;
+  });
+  if (activeLink) {
+    const grp = activeLink.closest('.toc-group');
+    if (grp && grp !== lastActiveGroup) {
+      document.querySelectorAll('.toc-group').forEach(g => g.classList.toggle('open', g === grp));
+      lastActiveGroup = grp;
+    }
+  }
+  if (crumbCur && chapters.length) {
+    let curCh = chapters[0].dataset.chTitle;
+    for (const ch of chapters) {
+      if (ch.getBoundingClientRect().top <= 150) curCh = ch.dataset.chTitle;
+    }
+    if (curCh) crumbCur.textContent = curCh;
+  }
+}
+const readProgBar = document.getElementById('readProgBar');
+function syncReadProg() {
+  if (!readProgBar) return;
+  const docEl = document.documentElement;
+  const maxScroll = Math.max(1, docEl.scrollHeight - window.innerHeight);
+  const pct = Math.max(0, Math.min(100, (window.scrollY / maxScroll) * 100));
+  readProgBar.style.width = pct.toFixed(1) + '%';
+}
+let scrollRaf = 0;
+window.addEventListener('scroll', () => {
+  if (isPinching || scrollRaf) return;
+  scrollRaf = requestAnimationFrame(() => {
+    scrollRaf = 0;
+    if (isPinching) return;
+    if (!window.visualViewport || window.visualViewport.scale <= 1.02) {
+      syncToc();
+      if (!isAtProgrammaticY()) {
+        lastProgrammaticY = null;
+        savedReadingAnchor = captureReadingAnchor();
+        if (initialHashY !== null && Math.abs(window.scrollY - initialHashY) > 120) {
+          clearStaleHash();
+          initialHashY = null;
+        }
+      }
+    }
+    syncReadProg();
+  });
+}, { passive: true });
+window.addEventListener('resize', () => {
+  if (isPinching || (window.visualViewport && window.visualViewport.scale > 1.02)) return;
+  if (savedReadingAnchor && window.scrollY > 12 && Math.abs(window.innerWidth - lastWinW) >= 2) {
+    restoreReadingAnchor(savedReadingAnchor);
+  }
+  syncMainMetrics();
+  syncReadProg();
+}, { passive: true });
+syncToc();
+syncReadProg();
+syncMainMetrics();
+savedReadingAnchor = captureReadingAnchor();
+
+// 6b. 平板竖屏抽屉目录控制（iPad mini 8 竖屏 / 分屏一键滑出，选节自动收起）
+const tocBtn = document.getElementById('tocBtn');
+const tocClose = document.getElementById('tocClose');
+const tocPin = document.getElementById('tocPin');
+const tocMask = document.getElementById('tocMask');
+function setTocDrawer(open) {
+  document.body.classList.toggle('toc-open', open);
+  if (tocBtn) tocBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+function setTocPinned(pinned, persist = true) {
+  const run = () => {
+    document.body.classList.toggle('toc-pinned', pinned);
+    if (tocPin) tocPin.textContent = pinned ? '收起侧栏' : '固定侧栏';
+    if (pinned) setTocDrawer(false);
+    if (persist) safeSetPref('v3_toc_pin', pinned ? '1' : '0');
+  };
+  if (persist) withScrollLock(run); else run();
+}
+if (tocBtn) tocBtn.addEventListener('click', () => {
+  if (document.body.classList.contains('toc-pinned') && window.innerWidth >= 960) {
+    setTocPinned(false);
+  } else {
+    setTocDrawer(!document.body.classList.contains('toc-open'));
+  }
+});
+if (tocPin) tocPin.addEventListener('click', () => setTocPinned(!document.body.classList.contains('toc-pinned')));
+if (tocClose) tocClose.addEventListener('click', () => setTocDrawer(false));
+if (tocMask) tocMask.addEventListener('click', () => setTocDrawer(false));
+
+// 7. 页内锚点跳转：展开所在折叠块、精准定位且不残留粘性 #hash（根治 iPadOS WebKit 缩放重排时回弹至节首）
+function revealHashTarget(hash) {
+  if (!hash || hash.length < 2) return null;
+  const target = document.getElementById(decodeURIComponent(hash.slice(1)));
+  if (!target) return null;
+  let cur = target;
+  while (cur && cur !== document.body) {
+    if (cur.classList && cur.classList.contains('fold')) cur.classList.add('open');
+    cur = cur.parentElement;
+  }
+  return target;
+}
+function scrollToAnchorTarget(hash) {
+  const target = revealHashTarget(hash);
+  if (!target) return;
+  const topbarH = Math.round(document.querySelector('.topbar')?.getBoundingClientRect().height || 52);
+  const y = Math.max(0, Math.round(window.scrollY + target.getBoundingClientRect().top - topbarH - 12));
+  clearStaleHash();
+  initialHashY = null;
+  lastProgrammaticY = null;
+  window.scrollTo(0, y);
+  syncMainMetrics();
+  savedReadingAnchor = captureReadingAnchor();
+  syncToc();
+  syncReadProg();
+}
+document.querySelectorAll('a[href^="#"]').forEach(a => {
+  a.addEventListener('click', e => {
+    const href = a.getAttribute('href');
+    if (!href || href === '#') return;
+    const target = document.getElementById(decodeURIComponent(href.slice(1)));
+    if (!target) return;
+    e.preventDefault();
+    if (a.closest('.toc')) setTocDrawer(false);
+    scrollToAnchorTarget(href);
+  });
+});
+window.addEventListener('hashchange', () => {
+  revealHashTarget(location.hash);
+  initialHashY = location.hash ? window.scrollY : null;
+});
+if (location.hash) {
+  revealHashTarget(location.hash);
+  initialHashY = window.scrollY;
+  window.addEventListener('load', () => {
+    if (location.hash) initialHashY = window.scrollY;
+  }, { once: true });
+}
+
+// 8. 类 ADHD 阅读辅助：骨架锚点层次 + 个体化抗拥挤排版面板 (Aa) + 含邻句衔接窗的聚光导读
+function safeGetPref(k) { try { return localStorage.getItem(k); } catch (_) { return null; } }
+function safeSetPref(k, v) { try { localStorage.setItem(k, v); } catch (_) {} }
+
+const anchorModes = [
+  { id: 'tint', label: '锚点: 柔光', active: true },
+  { id: 'contrast', label: '锚点: 墨差', active: true },
+  { id: 'plain', label: '锚点: 原文', active: false }
+];
+let anchorIdx = 0;
+const anchorBtn = document.getElementById('anchorBtn');
+function applyAnchorMode(idx, persist = true) {
+  anchorIdx = (idx + anchorModes.length) % anchorModes.length;
+  const cfg = anchorModes[anchorIdx];
+  document.documentElement.setAttribute('data-anchor', cfg.id);
+  if (anchorBtn) {
+    anchorBtn.textContent = cfg.label;
+    anchorBtn.classList.toggle('active', cfg.active);
+  }
+  if (persist) safeSetPref('v3_anchor', cfg.id);
+}
+if (anchorBtn) anchorBtn.addEventListener('click', () => applyAnchorMode(anchorIdx + 1));
+
+const typoBtn = document.getElementById('typoBtn');
+const typoPop = document.getElementById('typoPop');
+function applyCrowd(val, persist = true) {
+  const run = () => {
+    const v = val === 'wide' ? 'wide' : 'normal';
+    document.documentElement.setAttribute('data-crowd', v);
+    document.querySelectorAll('[data-crowd-opt]').forEach(b => b.classList.toggle('active', b.dataset.crowdOpt === v));
+    const curFs = document.documentElement.getAttribute('data-fsize') || 'md';
+    if (typoBtn) typoBtn.classList.toggle('active', v === 'wide' || curFs !== 'md');
+    if (persist) safeSetPref('v3_crowd', v);
+    syncReadProg();
+  };
+  if (persist) withScrollLock(run); else run();
+}
+function applyFsize(val, persist = true) {
+  const run = () => {
+    const v = ['sm', 'md', 'lg', 'xl'].includes(val) ? val : 'md';
+    document.documentElement.setAttribute('data-fsize', v);
+    document.querySelectorAll('[data-fsize-opt]').forEach(b => b.classList.toggle('active', b.dataset.fsizeOpt === v));
+    if (typoBtn) typoBtn.classList.toggle('active', document.documentElement.getAttribute('data-crowd') === 'wide' || v !== 'md');
+    if (persist) safeSetPref('v3_fsize', v);
+    syncReadProg();
+  };
+  if (persist) withScrollLock(run); else run();
+}
+if (typoBtn && typoPop) {
+  typoBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    const open = !typoPop.classList.contains('open');
+    typoPop.classList.toggle('open', open);
+    typoBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+  typoPop.addEventListener('click', e => e.stopPropagation());
+  document.addEventListener('click', () => {
+    if (typoPop.classList.contains('open')) {
+      typoPop.classList.remove('open');
+      typoBtn.setAttribute('aria-expanded', 'false');
+    }
+  });
+}
+document.querySelectorAll('[data-crowd-opt]').forEach(b => b.addEventListener('click', () => applyCrowd(b.dataset.crowdOpt)));
+document.querySelectorAll('[data-fsize-opt]').forEach(b => b.addEventListener('click', () => applyFsize(b.dataset.fsizeOpt)));
+
+const savedAnchor = safeGetPref('v3_anchor');
+if (savedAnchor) {
+  const sIdx = anchorModes.findIndex(x => x.id === savedAnchor);
+  if (sIdx >= 0) applyAnchorMode(sIdx, false);
+}
+const savedCrowd = safeGetPref('v3_crowd');
+if (savedCrowd) applyCrowd(savedCrowd, false);
+const savedFsize = safeGetPref('v3_fsize');
+if (savedFsize) applyFsize(savedFsize, false);
+if (safeGetPref('v3_toc_pin') === '1') setTocPinned(true, false);
+
+const SPOT_SELECTOR = [
+  '.ch-intro', '.notation-bar', '.lc-step', '.flow', '.eq-box',
+  'table.clean tbody tr', '.rule-box > p', '.eg-box li', '.eg-box > p',
+  '.pitfall', '.drill', '.ex > p', '.ex .step', '.practice > p',
+  '.det-body > p', '.det-body li', '.fold-body > p', '.fold-body li',
+  'section > p', 'section > ul > li', 'section > ol > li'
+].join(',');
+
+let spotOn = false;
+let spotIdx = 0;
+let spotUnits = [];
+const spotBtn = document.getElementById('spotBtn');
+const spotCountEl = document.getElementById('spotCount');
+
+function refreshSpotUnits() {
+  document.querySelectorAll('.spot-unit').forEach(el => el.classList.remove('spot-unit', 'spot-cur', 'spot-near'));
+  if (!spotOn) { spotUnits = []; return; }
+  const raw = Array.from(document.querySelectorAll('main ' + SPOT_SELECTOR.split(',').join(', main ')));
+  // 仅保留叶子级可见微块（显式过滤未展开的 details / fold / 分步隐藏块，避免现代浏览器 content-visibility: hidden 下 offsetParent 非空误纳入）
+  const isSpotVisible = el =>
+    el.offsetParent !== null && !el.closest('details:not([open]), .fold:not(.open), .step.hide, .step.wait .step-b');
+  spotUnits = raw.filter(el => {
+    if (!isSpotVisible(el)) return false;
+    return !raw.some(other => other !== el && el.contains(other) && isSpotVisible(other));
+  });
+  spotUnits.forEach((el, i) => {
+    el.classList.add('spot-unit');
+    el.dataset.spotIdx = String(i);
+  });
+  if (spotUnits.length) {
+    spotIdx = Math.max(0, Math.min(spotIdx, spotUnits.length - 1));
+    highlightSpot(spotIdx, false);
+  }
+}
+
+function highlightSpot(idx, scrollIntoView = true) {
+  if (!spotUnits.length) return;
+  spotIdx = Math.max(0, Math.min(idx, spotUnits.length - 1));
+  spotUnits.forEach((el, i) => {
+    el.classList.toggle('spot-cur', i === spotIdx);
+    el.classList.toggle('spot-near', Math.abs(i - spotIdx) === 1);
+  });
+  if (spotCountEl) spotCountEl.textContent = `${spotIdx + 1} / ${spotUnits.length}`;
+  if (scrollIntoView) {
+    spotUnits[spotIdx].scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+}
+
+function toggleSpot(force) {
+  spotOn = typeof force === 'boolean' ? force : !spotOn;
+  document.documentElement.setAttribute('data-spot', spotOn ? '1' : '0');
+  if (spotBtn) spotBtn.classList.toggle('active', spotOn);
+  if (spotOn) {
+    refreshSpotUnits();
+    const best = spotUnits.findIndex(el => el.getBoundingClientRect().top >= 72);
+    highlightSpot(best >= 0 ? best : 0, false);
+  } else {
+    refreshSpotUnits();
+  }
+}
+
+if (spotBtn) spotBtn.addEventListener('click', () => toggleSpot());
+document.getElementById('spotPrev')?.addEventListener('click', () => highlightSpot(spotIdx - 1));
+document.getElementById('spotNext')?.addEventListener('click', () => highlightSpot(spotIdx + 1));
+document.getElementById('spotExit')?.addEventListener('click', () => toggleSpot(false));
+
+document.querySelector('main')?.addEventListener('click', e => {
+  if (!spotOn) return;
+  if (e.target.closest('a, button, summary, input, label, .sym, .dim, canvas')) return;
+  const unit = e.target.closest('.spot-unit');
+  if (unit && unit.dataset.spotIdx !== undefined) {
+    const clickedIdx = Number(unit.dataset.spotIdx);
+    if (clickedIdx === spotIdx && clickedIdx + 1 < spotUnits.length) {
+      highlightSpot(clickedIdx + 1, true);
+    } else {
+      highlightSpot(clickedIdx, false);
+    }
+  }
+});
+
+document.addEventListener('keydown', e => {
+  if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+  if (e.key === 'Escape' && document.body.classList.contains('toc-open')) {
+    setTocDrawer(false);
+    return;
+  }
+  if ((e.key === 'f' || e.key === 'F') && !e.metaKey && !e.ctrlKey && !e.altKey) {
+    e.preventDefault();
+    toggleSpot();
+    return;
+  }
+  if (!spotOn) return;
+  if (e.key === 'ArrowDown' || e.key === 'j' || e.key === 'J') {
+    e.preventDefault();
+    highlightSpot(spotIdx + 1);
+  } else if (e.key === 'ArrowUp' || e.key === 'k' || e.key === 'K') {
+    e.preventDefault();
+    highlightSpot(spotIdx - 1);
+  } else if (e.key === 'Escape') {
+    toggleSpot(false);
+  }
+});
+
+window.v3Hooks.onMode.push(() => { syncReadProg(); if (spotOn) setTimeout(refreshSpotUnits, 40); });
+window.v3Hooks.onFold.push(() => { syncReadProg(); if (spotOn) setTimeout(refreshSpotUnits, 40); });
+document.querySelectorAll('main details').forEach(d => d.addEventListener('toggle', () => {
+  syncReadProg();
+  if (spotOn) setTimeout(refreshSpotUnits, 40);
+}));
+
+// 9. iPadOS Chrome (CriOS / WKWebView) 检测 + 零根样式抖动的浮窗视口跟踪（禁止在 visualViewport 缩放期间改写 html 内联变量导致双指捏合纵向跳动）
+if (/\bCriOS\b/i.test(navigator.userAgent || '')) {
+  document.documentElement.setAttribute('data-crios', '1');
+}
+function syncVisualViewport() {
+  const vv = window.visualViewport;
+  if (!vv || isPinching || vv.scale > 1.02) return;
+  if (activeSymEl && tip.classList.contains('show')) showTip(activeSymEl);
+}
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', syncVisualViewport, { passive: true });
+}
+
+window.v3NodeToTex = function(rootNode) {
+  const wrap = document.createElement('div');
+  wrap.appendChild(rootNode.cloneNode(true));
+  wrap.querySelectorAll('script, style').forEach(n => n.remove());
+  wrap.querySelectorAll('math').forEach(m => {
+    const ann = m.querySelector('annotation[encoding="application/x-tex"]');
+    const tex = ann ? ann.textContent.trim() : m.textContent.trim();
+    const isBlock = m.getAttribute('display') === 'block' || (m.parentElement && m.parentElement.classList.contains('eq-display'));
+    m.replaceWith(document.createTextNode(isBlock ? `\n$$${tex}$$\n` : `$${tex}$`));
+  });
+  return wrap.textContent.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+};
+
+document.addEventListener('copy', e => {
+  const sel = window.getSelection();
+  if (!sel || sel.isCollapsed || !sel.rangeCount) return;
+  const range = sel.getRangeAt(0);
+  const frag = range.cloneContents();
+  if (!frag.querySelector || !frag.querySelector('math')) return;
+  if (e.clipboardData) {
+    e.clipboardData.setData('text/plain', window.v3NodeToTex(frag));
+    e.preventDefault();
+  }
+});
+document.addEventListener('dragstart', e => {
+  const sel = window.getSelection();
+  if (!sel || sel.isCollapsed || !sel.rangeCount || !e.dataTransfer) return;
+  const frag = sel.getRangeAt(0).cloneContents();
+  if (frag.querySelector && frag.querySelector('math')) {
+    e.dataTransfer.setData('text/plain', window.v3NodeToTex(frag));
+  }
+});
+</script>
+{{EXTRA_SCRIPT}}
+<script>
+setMode('exam');
+</script>
+</body>
+</html>

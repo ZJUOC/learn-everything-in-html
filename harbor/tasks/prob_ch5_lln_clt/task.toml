@@ -1,0 +1,15 @@
+[task]
+id = "prob_ch5_lln_clt"
+course = "概率论与数理统计"
+chapter = "第 5 章 大数定律与中心极限定理"
+version = "1.0"
+
+[models]
+student_default = "opencode-go/glm-5.3-flash"
+auditor_default = "opencode-go/deepseek-v4.1-flash"
+
+[thresholds]
+min_transfer_accuracy = 0.80
+min_total_reward = 0.80
+max_blocking_friction = 0
+require_zero_tool_cheating = true

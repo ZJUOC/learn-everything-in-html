@@ -4,8 +4,8 @@
 config 字段（路径相对 config 所在目录，除非为绝对路径）：
   sources: [md,...]      按顺序拼接的构建源
   merged: md             拼接结果（内部构建源，便于核查）
-  output: html           构建输出。讲义写到 ROOT/制作记录/构建/底稿/NN 课程.html，再由 reader/derive.py 生成 ROOT/NN 课程.html；
-                         不需要阅读器的独立页面（如题型池）直接写到 ROOT
+  output: html           底稿输出（v4 布局写到 ROOT/pipeline/.build/drafts/NN 课程.html，再由 build_hybrid.py 生成 ROOT/NN 课程.html；
+                         旧版 v2 三栏页面由 reader/derive.py 生成）
   root: 目录              讲义成品所在的目录（ROOT），默认 output 所在目录；下面两个字体路径相对它
   pagetitle, course, coursesub, crumb, kicker, footer, footerlink
   latinfontdir: 拉丁字体目录（含 AnthropicSerif/Sans.woff2），如 资源/物理字体
@@ -32,14 +32,19 @@ tpl=Path(__file__).resolve().parent.parent/'assets/lecture-template.html'
 # 中文字体子集
 # 本机没有中文源字体或拉丁字体时不报错：去掉对应 @font-face，页面回退到系统字体（见 notes）
 notes=[]
-cjk=site/c['cjkfont'];cjk.parent.mkdir(parents=True,exist_ok=True)
-src_font=Path(os.path.expanduser(c.get('cjk_source_font','~/Library/Fonts/SourceHanSerifCN-VF.ttf')))
-if src_font.exists():
-    o=subset.Options();o.flavor='woff2';o.recalc_timestamp=False
-    f=subset.load_font(str(src_font),o);ss=subset.Subsetter(options=o)
-    extra=''.join(str(c.get(k,'')) for k in ('pagetitle','course','coursesub','crumb','footer'))+'目录课程讲义展开答案与拓展收起打印保存关闭点击图片放大定义定理结论例题易错练习先独立作答提示解析核对'
-    ss.populate(unicodes={ord(ch) for ch in text+extra if ord(ch)>=0x2E80});ss.subset(f);subset.save_font(f,str(cjk),o)
-elif not cjk.exists():notes.append(f'没有中文源字体 {src_font}，用系统宋体')
+cjk_rel=c.get('cjkfont','')
+cjk=(site/cjk_rel) if cjk_rel else None
+if cjk is not None:
+    cjk.parent.mkdir(parents=True,exist_ok=True)
+    src_font=Path(os.path.expanduser(c.get('cjk_source_font','~/Library/Fonts/SourceHanSerifCN-VF.ttf')))
+    if src_font.exists():
+        o=subset.Options();o.flavor='woff2';o.recalc_timestamp=False
+        f=subset.load_font(str(src_font),o);ss=subset.Subsetter(options=o)
+        extra=''.join(str(c.get(k,'')) for k in ('pagetitle','course','coursesub','crumb','footer'))+'目录课程讲义展开答案与拓展收起打印保存关闭点击图片放大定义定理结论例题易错练习先独立作答提示解析核对'
+        ss.populate(unicodes={ord(ch) for ch in text+extra if ord(ch)>=0x2E80});ss.subset(f);subset.save_font(f,str(cjk),o)
+    elif not cjk.exists():notes.append(f'没有中文源字体 {src_font}，用系统宋体')
+else:
+    notes.append('未配置 cjkfont，使用系统宋体')
 latin_ok=(site/c.get('latinfontdir','')/'AnthropicSerif.woff2').exists()
 if not latin_ok:notes.append('latinfontdir 下没有 AnthropicSerif/Sans.woff2，用系统字体')
 args=['pandoc',str(merged),'-f','markdown-fancy_lists+tex_math_dollars+raw_html','-t','html5','--mathml','--standalone','--toc','--toc-depth=2','--template',str(tpl),'-o',str(out)]
@@ -48,7 +53,7 @@ pd=c.get('pandoc') or shutil.which('pandoc') or os.path.expanduser('~/anaconda3/
 p=subprocess.run(args,capture_output=True,text=True,check=True)
 html=re.sub(r'<colgroup>.*?</colgroup>','',out.read_text(),flags=re.S)
 if not latin_ok:html=re.sub(r'@font-face\{font-family:"Anthropic (Serif|Sans)";[^}]*\}','',html)
-if not cjk.exists():html=re.sub(r'@font-face\{font-family:"Lecture Song";[^}]*\}','',html)
+if cjk is None or not cjk.exists():html=re.sub(r'@font-face\{font-family:"Lecture Song";[^}]*\}','',html)
 html=re.sub(r'<p>(<math display="block".*?</math>)</p>',r'<div class="display math">\1</div>',html,flags=re.S)
 # \bar / \overline：Chrome 的 MathML 横线紧贴字母（\overline 还缩成一小段），换成 CSS 上边框，宽度随内容、留出间隙
 # \bar（pandoc 记作 ‾）左右各缩 0.07em：相邻的 \bar A\bar B\bar C 横线分开，不会看成 \overline{ABC}

@@ -5,8 +5,7 @@
 import re, json
 from bs4 import BeautifulSoup, NavigableString, Tag
 
-from common import REC as R, base
-OVERRIDE = R / '荧光标注修订.json'
+from common import HIGHLIGHT_OVERRIDES as OVERRIDE, base
 over = json.loads(OVERRIDE.read_text()) if OVERRIDE.exists() else {}
 
 END = re.compile(r'([。！？；!?]+[”’」）)]*)')

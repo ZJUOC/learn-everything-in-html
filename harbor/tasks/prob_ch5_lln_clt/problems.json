@@ -1,0 +1,66 @@
+{
+  "task_id": "prob_ch5_lln_clt",
+  "title": "概率论与数理统计 · 第 5 章 大数定律与中心极限定理（未见变式与边界陷阱题库）",
+  "design_notes": "5 道均未在讲义正文或作业中出现过的变式题，覆盖：换参数直用、构造算术平均变形、条件失效陷阱、切比雪夫 vs CLT 选型精度、以及带偏移线性组合正态近似。全部真值经 SymPy 精确验算。",
+  "problems": [
+    {
+      "id": "H1_chebyshev_linear_shift",
+      "archetype": "换参数直用迁移（切比雪夫不等式）",
+      "prompt": "设随机变量 X1, X2 相互独立，且 E(X1)=3, E(X2)=1, Var(X1)=2, Var(X2)=3。记 Y = 2*X1 - 3*X2，用切比雪夫不等式求 P{|Y - 3| < 10} 的最大保证下界（写成最简分数或 4 位小数）。",
+      "format_hint": "最简分数或小数，如 13/20 或 0.65",
+      "grader": {
+        "type": "numeric",
+        "expected": 0.65,
+        "tol": 0.001
+      },
+      "derivation_check": "E(Y)=6-3=3; Var(Y)=4*2+9*3=35; P{|Y-3|<10} >= 1 - 35/100 = 65/100 = 0.65"
+    },
+    {
+      "id": "H2_lln_ratio_construction",
+      "archetype": "构造算术平均变形（大数定律 + 连续映射）",
+      "prompt": "设 X1, X2, ..., Xn 独立同分布，均服从区间 [0, 3] 上的均匀分布 U(0, 3)。当 n -> +infinity 时，求统计量 T_n = (sum_{i=1}^n (X_i^2 + 1)) / (sum_{i=1}^n X_i) 依概率收敛到的常数（写成最简分数或 4 位小数）。",
+      "format_hint": "最简分数或小数，如 8/3",
+      "grader": {
+        "type": "numeric",
+        "expected": 2.6666666667,
+        "tol": 0.001
+      },
+      "derivation_check": "E(X)=3/2; Var(X)=9/12=3/4; E(X^2)=3/4+9/4=3; 分子均值=E(X^2+1)=4; 分母均值=3/2; 极限=4/(3/2)=8/3"
+    },
+    {
+      "id": "H3_condition_trap",
+      "archetype": "条件失效陷阱题（独立性/方差前提辨别）",
+      "prompt": "设 X1, X2, ..., Xn 同分布于标准正态 N(0, 1)，但它们完全相等：X1 = X2 = ... = Xn（完全相依而非独立）。请问切比雪夫大数定律的结论 (1/n) sum_{i=1}^n X_i ->^P 0 在此情形下是否仍然成立？",
+      "format_hint": "布尔值 true 或 false，并在 method_used 中写清原因",
+      "grader": {
+        "type": "bool",
+        "expected": false
+      },
+      "must_mention_any": ["独立", "相依", "相等", "方差", "不趋于"]
+    },
+    {
+      "id": "H4_clt_exponential_sum",
+      "archetype": "独立同分布求和正态近似（列维-林德伯格 CLT）",
+      "prompt": "某设备由 36 个相互独立且同分布的元件依次接替工作，每个元件寿命服从参数 lambda = 1/2 的指数分布（即均值 E(X)=2，方差 Var(X)=4）。利用中心极限定理求总寿命 S = sum_{i=1}^{36} X_i 超过 84 小时的近似概率 P{S > 84}。已知标准正态分布函数 Phi(1) = 0.8413, Phi(2) = 0.9772。结果保留 4 位小数。",
+      "format_hint": "4 位小数，如 0.1587",
+      "grader": {
+        "type": "numeric",
+        "expected": 0.1587,
+        "tol": 0.0015
+      },
+      "derivation_check": "E(S)=36*2=72; Var(S)=36*4=144, std=12; P{S>84}=1-Phi((84-72)/12)=1-Phi(1)=1-0.8413=0.1587"
+    },
+    {
+      "id": "H5_demoivre_laplace_binomial",
+      "archetype": "二项分布正态化（棣莫弗-拉普拉斯定理）",
+      "prompt": "独立重复抛掷一枚不均匀硬币 400 次，每次正面朝上的概率为 p = 0.2。记正面朝上的总次数为 X，利用棣莫弗-拉普拉斯中心极限定理求近似概率 P{64 <= X <= 96}。已知 Phi(1) = 0.8413, Phi(2) = 0.9772。结果保留 4 位小数。",
+      "format_hint": "4 位小数，如 0.9544",
+      "grader": {
+        "type": "numeric",
+        "expected": 0.9544,
+        "tol": 0.003
+      },
+      "derivation_check": "np=80, npq=400*0.2*0.8=64, std=8; (64-80)/8=-2, (96-80)/8=2; Phi(2)-Phi(-2)=2*0.9772-1=0.9544"
+    }
+  ]
+}

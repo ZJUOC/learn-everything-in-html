@@ -13,7 +13,7 @@ apply(soup, course) 由 derive.py 在荧光之后调用；返回 (小标题数, 
 """
 import json, re, subprocess, shutil, os
 from bs4 import BeautifulSoup
-from common import REC as R
+from common import CONCEPT_MAPS, WISDOM
 from concept_map import parse
 
 norm = lambda x: re.sub(r'\s+', '', x)
@@ -65,9 +65,9 @@ def tree(nodes):
 
 def apply(soup, course):
     probs = []
-    secs, order = parse(R / '概念关系' / f'{course}.txt')
+    secs, order = parse(CONCEPT_MAPS / f'{course}.txt')
     noted = [(sid, k, nd) for sid in order for k, nd in enumerate(secs[sid]['nodes']) if nd.get('note')]
-    wpath = R / '智慧' / f'{course}.txt'
+    wpath = WISDOM / f'{course}.txt'
     units = parse_wisdom(wpath) if wpath.exists() else {}
     wl = [lab for u in units.values() for _, lab in u['lines']]
     html = md2html([nd['note'] for *_, nd in noted] + wl)

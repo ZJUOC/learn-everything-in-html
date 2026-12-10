@@ -11,7 +11,7 @@ derive.py 在手工荧光之后调用 apply()；页面“词”菜单里可切�
 """
 import re, sys, logging
 from bs4 import NavigableString
-from common import REC
+from common import CONCEPT_MAPS
 
 import jieba, jieba.posseg as pseg
 jieba.setLogLevel(logging.WARNING)
@@ -33,7 +33,7 @@ def _plain(t):
 
 def domain_terms(soup, course):
     terms = {_plain(s.get_text()) for s in soup.main.find_all(['strong', 'mark']) if 'kw2' not in (s.get('class') or [])}
-    f = REC / '概念关系' / f'{course}.txt'
+    f = CONCEPT_MAPS / f'{course}.txt'
     if f.exists():
         for ln in f.read_text().splitlines():
             if ln.strip() and not ln.startswith(('@', '#', '用到')):

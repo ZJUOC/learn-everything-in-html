@@ -1,54 +1,96 @@
 ---
 name: learn-everything-in-html
-description: Learn everything in HTML：把学习材料做成可独立自学的桌面 HTML 讲义，每个主题一个页面：分色荧光，右栏切换概念关系图/大纲/荧光地图，右下公式区列出本单元公式（可切全览）。三种输入：课堂转写（含嵌图 DOCX）+ 课件 + 教材；只有一本教材（含扫描版 PDF）；一个领域或科研方向（论文、综述、网页，或只给主题）。开工前问用户要哪种主线：课程类有例题驱动（覆盖全部教材例题习题与理论）、概念体系、课堂顺序、题型归纳；领域类有问题驱动、发展脉络、概念体系、论文精读。用户说“做讲义/把这本书做成讲义/我想学某个领域或方向/更新讲义/接着做某门课/资料齐了可以做了/改荧光/改概念关系/重建讲义”或提到 高效讲义、转写、课件、教材、公式区 时使用。流程以脚本为主，按“省 token 规则”执行。
+description: Learn everything in HTML（v4 Hybrid 参考对齐 + 自动化门禁版）：把学习材料做成可独立自学、同时原生适配桌面端与 iPad mini 8（横/竖屏）的 HTML 讲义。采用“Markdown 真源（五大语义色块 + 覆盖表 + 真题/例题驱动）+ 响应式书刊壳子（三档折叠、柔光锚点、聚光导读、3x 灯箱、4 重 MathML 净化）+ 金标准样板与量化画像门禁”一体化框架。三种输入：课堂转写（含嵌图 DOCX）+ 课件 + 教材；只有一本教材（含扫描版 PDF）；一个领域或科研方向（论文、综述、网页或主题）。用户说“做讲义/把这本书做成讲义/我想学某个领域或方向/更新讲义/接着做某门课/资料齐了可以做了/重建讲义”或提到 高效讲义、转写、课件、教材 时使用。
 ---
 
-# Learn everything in HTML · 讲义制作
+# Learn everything in HTML · 讲义制作（v4 Reference-First 参考锚定与统一 CLI 框架）
 
-S = 本 Skill 的 `scripts/`。ROOT = 讲义项目目录，按顺序取：环境变量 `LECTURE_ROOT` → 当前目录或其上级中含 `制作记录/构建/` 的目录 → `~/Library/Mobile Documents/com~apple~CloudDocs/Academic/高效讲义/`（作者本人的项目）。新项目用 `new_project.py` 创建。
+> **核心黄金论点（来自实战验证）**：只要 Agent 在动笔前**完整精读并锚定同领域的历史高分讲义**，写出来的讲义在理解性、节奏与排版上就不会跑偏。本 Skill 通过 **“黄金参考包解析（`lecture.py ref`）+ 配置固化锚点（`reference_anchor`）+ 写前双契约 + 一键编译净化与多端门禁（`lecture.py build --browser`）”** 把“必先参考旧讲义”变成机械化、不可绕过的标准动作。
 
-已有项目开工前只读 ROOT 的 `AGENTS.md` 和**本课程**的制作记录。写正文前读 `references/standards.md`（约 3k token）和 `references/mainlines.md`；输入不是课堂转写（单本教材、领域 / 科研方向）时读 `references/inputs.md`；改阅读页面（荧光、概念关系、智慧区、面板）前读 `references/reader.md`。大活（整门课重写、补多次课、复习页、题库）想省主模型额度时，按 `references/collaboration.md` 的协作模式分工；有历年卷时先按 `references/exam-bank.md` 整理真题题库。
+`S` = 本 Skill 的 `scripts/`（`~/.claude/skills/learn-everything-in-html/scripts`）。
+`CLI` = 优先用项目内 `python3 pipeline/scripts/lecture.py`，跨机/空白仓直接用 `python3 $S/lecture.py`。
+`ROOT` = 讲义项目目录，按顺序取：`--root` → 环境变量 `LECTURE_ROOT` → 当前目录或其上级含 `project.json` 的目录 → 当前目录。新项目用 `lecture.py init` 创建。
 
-项目目录：根目录只放 `开始阅读.html`、`AGENTS.md`、`00 阅读指南.md`（可选）和每门课一个 `NN 课程.html`；图片字体在 `资源/`；源稿 `制作记录/正文/`，构建配置与底稿 `制作记录/构建/`，核验 `制作记录/核验/`，旧东西进 `制作记录/归档/`。不要在根目录新建别的版本文件。
+## 一、两层职责切分与 S1–S4 语义参考体系（先分清“工具托底”与“必须精读”）
 
-## 省 token 规则（先于一切）
+> **为什么必须两层切分**：把旧讲义整篇当模板抄，会浪费大量上下文去临摹 HTML/MathML/折行等“工具本可确定性解决”的琐事，反而稀释对“一读就懂”的语感迁移。正确做法是**把确定性规则全部下沉到编译与门禁，把约 ~6,000 字的精读上下文 100% 留给 S1–S4 四个语义切片**。
 
-1. **脚本代替探索**：新材料用 `new_materials.py <材料目录>`，只打印没处理过的文件；不要 `ls`、`shasum`、翻记录去比对。处理完用 `--mark` 登记。
-2. **每份材料只读一遍**：转写、教材页按顺序读完，边读边记要点；之后引用自己的笔记，不回头重读。
-3. **图先看总览**：contact sheet 一张 20 图，只放大关键帧或关键页。
-4. **写一次，查摘要**：正文每块一次 Write；构建、核验、QA 都看脚本打印的摘要和 json 中的计数，不重读成品 HTML。改错用 `grep -n` 定位后 Edit，不整文件重读。
-5. **概念关系看骨架**：`reader/concept_map.py skeleton` 只列小节 id、标题、加粗词，起草概念图用它，不读整页。
-   词语荧光同理：读一行一段的纯文本导出，`keywords.py` 只看匹配数和问题。
-6. **验收看数字不看图**：桌面 QA 用 `desktop_qa.py` 的 PASS，格式用 `format_check.py`；浏览器里用 DOM 读数代替截图。用户说过“验收不用做”时，跳过可选的浏览器检查。
-7. **正文、看图、自绘图不交给弱模型**（禁止用 Haiku 等小模型）。单干时不派子代理；用协作模式时，正文交给强模型主笔，弱子代理只做能用脚本验收的杂活，见 `references/collaboration.md`。
-8. 版面改动先给草图；不在读者正在用的文件上改，生成新文件。
+1. **Plane A · 工具直接编测层（写作时零临摹负担，由 `lecture.py build --browser` + SymPy 100% 兜底）**：
+   - 书刊壳子、五大色块、iPad/桌面响应、三档折叠与 3× 灯箱（`build_hybrid.py`）；
+   - MathML Core 6 项红线（重音/矢量归中、拉伸括号 `<mrow>`、下标撇号还原、裸块级补包、0 `<merror>`、0 裸 `$`）；
+   - 四视口（`756px md/lg`、`1158px`、`1440px`）0 横向溢出与 0 公式裁切（自动反查 `正文N.md:行号`）；
+   - `format_check`、`coverage_check` 100%、`baseline-profiles.json` 硬阈值、`reference_anchor` 有效性、隐私拦截与 SymPy 独立算术验算。
+2. **Plane B · S1–S4 语义理解参考层（工具测不出来，动笔前必须通过 `lecture.py ref --domain <域> --extract-s1-toc` 拉取并精读）**：
 
-## 流程（按顺序，每步都有脚本）
+| 语义切片（预算 ~6,000 字） | 必须迁走的语义看点（What to Emulate） | 解析优先级（本仓优先 → Skill 内置兜底） |
+|---|---|---|
+| **S1 · 宏观主线与标题（~1.5k 字）** | 全书如何用一条解题/研究主线串起变式；标题如何落在“教材严谨骨架 × 主线推进”；Unit 0 如何在 30 秒立全局地图 | 本仓 `references/catalog.json` 篇首+目录树 → `exemplars/L1-book-architecture.md` + `gold-specimens/specimen-blueprint-and-titles.md` |
+| **S2 · 完整黄金单节（无省略，~3k 字）** | 动机先行 → 例题拉出理论 → 物理/几何/概率直觉翻译 → 关键步写明“凭什么” → 次要计算折进零剧透折叠 | 本仓同学科高分单节 → Skill 无删节范本：`exemplars/L2-section-{math-pde,physics-em,prob-stats}.md` |
+| **S3 · 讲法微操正反对照（~1.5k 字）** | 杜绝符号空降、把“注意计算”升级为“错因机理 + 边界反转口诀”、每节完成读者三问自查 | `exemplars/L3-pedagogy-contrasts.md`（6 组晦涩跳步 ❌ → 一读就懂 ✅） |
+| **S4 · 本课 Unit 1 活体锚点** | 锁定全书跨章记号水位、例题拆步粒度与主线回扣话术，杜绝后半程退化 | 本课过门禁的 Unit 1 源稿（写 Unit 2–N 及派子代理时通过 `lecture.py ref --unit1 ... --print-subagent-brief` 自动注入） |
 
-0. **定输入、范围和主线（新课必做）**：
-   - 判断输入类型：课堂转写、单本教材，还是领域 / 科研方向（`references/inputs.md`）。
-   - 只有教材时先 `python3 $S/textbook.py toc <pdf>`，范围没说清就把目录给用户选。领域类先定主题边界和书单（inputs.md）。
-   - **问用户要哪种主线**（`references/mainlines.md`），只列这种输入可选的：课程类是例题驱动 / 真题驱动（有历年卷时）/ 概念体系 / 课堂顺序 / 题型归纳，领域类是问题驱动 / 发展脉络 / 概念体系 / 论文精读（领域类不提供例题驱动、真题驱动和题型归纳）。用 AskUserQuestion，可以和范围放在同一次提问里。用户以前说过偏好就把它列为推荐项，否则课程类推荐“例题驱动”、领域类推荐“问题驱动”。配置里已有 `mainline` 就不再问。
-   - `python3 $S/new_project.py <ROOT> <NN> <课程名> <简称> --mainline <主线> --input <输入类型> --source "<书名/课程与范围>"`：建目录、构建配置、制作记录、目录页；已有项目里加一门课也用它。
-1. **盘点材料**：`python3 $S/new_materials.py <材料目录>`。课程是否每周只上一次、中间有没有缺课，要从转写的正文日期推断。
-2. **读材料**：
-   - 课堂转写：`python3 $S/extract_docx.py <scratchpad>/x <docx...>`，看输出里的 `head` 核对教师和正文日期；逐个 Read `chunk_K.txt`（每块约 1 万 token），**必须读完**，课间闲聊和噪声段快速略过，记下讲解思路、例题、口误和错误、作业线索；课件里的每道例题和练习记下页码，它们是讲义例题的首选来源。边读边按 `references/mainlines.md`“知识点清单”的五种来源记条目：题干里的术语、老师总结的方法、跨题的对比、老师停下来讨论或留的思考题、教材思考题。再 `python3 $S/contact_sheet.py sheets <x>/<stem>/index.json <scratchpad>/s`（最后一个参数是输出文件名前缀，生成 s_0.jpg…）看图，手写推导、作业页面要放大看清。
-   - 教材（单独输入或作补充）：`python3 $S/textbook.py pages <pdf> <首页> <末页> <scratchpad>/tb`，逐页看图；文字层和 OCR **只做检索和定位**，题干、公式和图以页面图为准。细则见 `references/inputs.md`。
-3. **定范围、建覆盖表**：只写范围内的内容（课堂：已授课；教材：用户选的章节；领域：定好的主题和书单）；作业或例题需要的前置概念可少量补充，并在记录里说明。覆盖表写在本课制作记录的“## 覆盖表”：范围内每道课件题（例题和练习）、教材例题、章末习题、作业题，以及每个定义、定理、证明、应用各占一行，格式见 mainlines.md“例题驱动”。理论行按“知识点清单”从五种独立来源列（术语 / 对比 / 方法 / 课堂讨论 / 思考题），**不要从写好的正文里抄**：抄来的清单只能证明写了的都写了，查不出没写的。覆盖表保证不漏，不等于每道题都写进讲义：边缘题折叠或一句带过，同型题只记“同类”。
-4. **备份**：改已有讲义前，把旧的页面、正文 md 和入口页复制到 `ROOT/制作记录/修订前备份/<课程>v<N>/`。
-5. **裁图**：`contact_sheet.py grid` 叠坐标网格定裁切框，再 `contact_sheet.py crop spec.json ROOT/资源/<简称>原图`。正文里图片写 `资源/<简称>原图/xx.png`。
-6. **写正文**：按配置里的 `mainline` 组织（`references/mainlines.md` 有每种主线的小节顺序），格式按 standards；写到 `ROOT/制作记录/正文/<简称>正文N.md`，每块不超过约 25k 字符、一次写入。每写完一个单元做“学生视角自查”（mainlines.md）：逐题问“这一步凭什么”，答不上来的补进清单和正文。
-7. **构建**：`python3 $S/build_all.py`（在 ROOT 里运行）。它对每个 `制作记录/构建/*构建配置.json` 跑 `build_lecture.py` 出底稿，再 `reader/derive.py` 生成根目录页面。只改了某一门课时也可以 `build_lecture.py <config>` + `reader/derive.py "<NN 课程>"`。改了 Skill 脚本时全部重建，并按 standards“复现”在副本里比对。本机没有思源宋体或 Anthropic 字体时会自动回退到系统字体，摘要里会提示。
-8. **格式与覆盖检查**：`python3 $S/format_check.py "ROOT/制作记录/构建/底稿/NN 课程.html"`，要求 `PASS`；它检查 mainlines.md 末尾“不随主线变化的格式”。再 `python3 $S/coverage_check.py "ROOT/制作记录/NN <简称>制作记录.md" "ROOT/制作记录/构建/底稿/NN 课程.html"`，要求 `PASS`：覆盖表每行都有讲义位置，且位置真实存在；五类知识点来源都有行（或写明不适用）；每个术语在讲义里加粗出现。
-9. **数学核验**（每个中间式，不只是最终答案）：写 `ROOT/制作记录/核验/validate_<简称>.py`，用 fractions/sympy/枚举/模拟独立复核**每个数值结论和练习答案**，输出 json 报告。
-10. **阅读页面数据**：先 `python3 $S/reader/concept_map.py skeleton "<NN 课程>"`，按骨架**手工写** `ROOT/制作记录/概念关系/<NN 课程>.txt`（3 栏；没有它页面就没有“概念”视图，derive.py 会打印 ⚠）；再写 `词语荧光/<NN 课程>.txt`；用户要概念小标题、智慧区时才写第 4 栏和 `智慧/<NN 课程>.txt`（格式见 reader.md）。然后 `python3 $S/reader/derive.py "<NN 课程>"`（密集荧光自动补，不用写数据）。
-11. **桌面验收**：`python3 $S/desktop_qa.py "ROOT/NN 课程.html" <scratchpad>/qa/<简称> <锚点id...>`，要求 `PASS: true`（含阅读面板三种视图、原文、收起、`hashLanding` 带锚点打开的落点；长公式需要横向滚动不算问题）；只抽看 3—4 张截图。页面里有跨讲义链接（`NN 课程.html#锚点`），或改过 reader.js / reader.css / `perf()` 时，再跑 `python3 $S/xlink_check.py ROOT`；部署网站后加上网址复测线上（reader.md“跳转落点”）。
-12. **收尾**：
-    - 更新 `开始阅读.html`（`new_project.py` 生成的目录页会自动刷新）和 `00 阅读指南.md` 中该课程那一行。
-    - 写本课制作记录：材料哈希前 12 位、范围、主线、纠错、练习与来源题号对照、核验结果、新经验。
-    - 作者本人的项目还要在 `03 决策与修订日志.md` 末尾追加一段，并更新 `AGENTS.md` 的课程状态。
-    - 新经验同时补进本 Skill 的 references。Skill 改完在 Skill 目录 commit 并 `git push`（作者本机一次推到个人仓库和 ZJUOC 两个远端）。
+- **项目与本课上下文**：先读 `ROOT/AGENTS.md`、`ROOT/project.json` 与本课制作记录（`docs/courses/...`）。
+- **按需查阅**：主线细则 `references/mainlines.md`、完整避坑清单 `references/standards.md`、非转写输入 `references/inputs.md`、真题库 `references/exam-bank.md`、多代理协作 `references/collaboration.md`、旧版 v2 阅读器维护 `references/reader.md`。
 
-## 交付说明
+## 二、省 token 与高质量纪律
 
-用中文告诉用户：覆盖范围，主线，练习数量，核验结果，发现的材料错误（最重要的两三条），缺失的材料（例如作业清单），下一次课的日期（课堂转写时）。文件链接用绝对路径，空格写成 `%20`。
+1. **脚本代替探索**：新材料用 `new_materials.py <材料目录>`，处理完用 `--mark` 登记；不手工 `ls`/比对。
+2. **每份材料只读一遍**：转写、教材页按顺序读完即记结构化要点（题干、方法、口误、作业线索），不再回头重读。
+3. **图先看总览**：contact sheet 一张 20 图，只放大关键帧或手写推导页。
+4. **写一次，查摘要**：正文每块 ≤25k 字符一次写入；改错直接用 `audit_lecture.py` 输出的 `正文N.md:行号` 精准编辑，绝不重读成品 HTML。
+5. **机检为主 + 4 张抽样截图必看**：`audit_lecture.py --browser --shots` 用 DOM 读数覆盖 100% 公式/视口，同时自动输出 4 张 756px 抽样图，交付前**必须用视觉读取核对一遍**（专抓 DOM 难以察觉的字体/重音/撇号瑕疵）。
+6. **正文、看图、自绘图绝不交给弱模型**（禁止小模型主笔）。多人/多代理分单元写作时，必须先过“单单元校准门禁”，并给每个子代理下发同一份 `specimen-section.md` 与已批准的《骨架契约》。
+
+## 三、标准流程（含两道写前契约与一键门禁）
+
+### 阶段 A · 定范围、主线与覆盖表
+0. **定输入、范围与主线（新课必做）**：
+   - 判别输入类型（课堂转写 / 单本教材 / 领域科研，`references/inputs.md`）。
+   - 向用户确认范围与主线（课程类默认推荐 `真题驱动`（有历年卷）或 `例题驱动`；领域类推荐 `问题驱动` / `论文精读`，不提供应试主线）。配置已有 `mainline` 则直接沿用。
+   - 新课用 `python3 $S/lecture.py init <NN> <课程名> <简称> --domain <math|physics|prob|research> --mainline <主线> --input <输入类型> --source "<范围>"` 初始化（自动建立 `references/catalog.json` 并把 `reference_anchor` 写入构建配置与制作记录）。
+   - 已有项目开工写作前，先运行 `python3 pipeline/scripts/lecture.py ref --domain <域>` 拿到本仓优先 / Skill 兜底的 L1–L4 精确路径并精读；派发子代理分单元写作时用 `--unit1 <Unit1路径> --print-subagent-brief` 生成同源参考锚定块直接注入 Prompt。
+1. **盘点与读取材料**：
+   - `python3 $S/new_materials.py <材料目录>`。
+   - 转写 DOCX：`extract_docx.py` 抽字与嵌图（连图一起读，`contact_sheet.py` 拼总览）；纯 `.md` 语音转写含 ASR 误识（数字/系数/分布名易听错），须结合作业/教材与 SymPy 交叉反推并记入纠错栏；教材 PDF：`textbook.py pages` 看页面图，OCR 仅作检索。
+   - 有历年卷时先按 `references/exam-bank.md` 建题库并完成 T1–T4 分层聚类（`mainlines.md` 五步评判流水线）。
+2. **建覆盖表**：在本课制作记录写入 `## 覆盖表`（题目逐题列；理论行从**教材定义定理 / 题干术语 / 老师方法 / 跨题对比 / 课堂讨论 / 教材思考题**独立来源列出，严禁从写好的正文反抄；每个 `术语` 词须在正文加粗，不适用类须单列 `不适用来源：…`）。
+
+### 阶段 B · 两道写前契约（把返工消灭在动笔前）
+3. **契约 1 · 骨架与标题契约（Blueprint Gate，强制）**：
+   - 动笔写第 1 行正文前，按 `references/gold-specimens/specimen-blueprint-and-titles.md` 输出一页《骨架与标题表》（明写**锚定参照范本** + 全部 `h2` 单元名 + `h3` 小节名 + 主打真题/例题 + 核心方法），请用户 15 秒拍板确认后再大规模写作。
+   - 改已有讲义前先备份旧页面与正文至 `ROOT/archive/backups/<课程>-<日期>/`。
+4. **契约 2 · 单单元样板校准（First-Unit Calibration，新课/整册重写强制）**：
+   - 先只写第 1 个核心单元（及裁图 `contact_sheet.py grid/crop`），跑一次完整构建与 `audit_lecture.py --browser`，并完成 `L3-pedagogy-contrasts.md` 的**读者三问自查**（动机问 / 凭什么问 / 检验问）与 `baseline-profiles.json` 对齐，确认理解性与排版双过关后再铺开写剩余单元（或派发并行子代理）。
+
+### 阶段 C · 正文写作、构建与独立验算
+5. **写正文（Markdown 真源）**：
+   - 写到 `ROOT/content/lectures/<NN-课名>/<简称>正文N.md`（每块 ≤25k 字符），严格对齐 `specimen-section.md`：
+     - 展示公式超 1 个 `cases` / 2 个积分 / 2 个等号链时，直接用 `aligned` / `gathered` 折成 2–3 行；
+     - 多条件题干或长验算链拆成多个独立 `$…$`，严禁单行超长行内公式；
+     - 练习折叠头严格用纯 `提示`、`解析`、`解答`、`核对`（零剧透）。
+   - 每写完一单元做“学生视角自查”：逐题追问“这一步凭什么”，答不上来立即补进正文。
+6. **独立数学/数值核验**：写 `ROOT/checks/validators/validate_<简称>.py`，用 SymPy / fractions / 数值积分独立复核**每个中间式、最终答案与教材勘误**，输出 JSON 报告。
+7. **一键编译与全自动门禁验收（默认推荐 `lecture.py`）**：
+   ```bash
+   # 一步完成：Pandoc 编译底稿 → v4 Hybrid 壳子 + 4 重 MathML Core 净化 → 静态+四视口门禁 + 4 张 756px 截图
+   python3 pipeline/scripts/lecture.py build <简称> --browser
+
+   # 或分步单独执行门禁 / 查看全仓课程与参考锚点状态
+   python3 pipeline/scripts/lecture.py audit <简称> --browser
+   python3 pipeline/scripts/lecture.py status
+   ```
+   > 仅当维护未升级的旧版 v2 三栏页面时，才改用 `reader/derive.py` + `desktop_qa.py`。
+
+### 阶段 D · 门禁核查、视觉终审与交付
+8. **门禁红线与视觉终审（全项 PASS 才可交付）**：
+   - `lecture.py audit --browser`（底层调用 `$S/audit_lecture.py`）自动核查 7 大维度：① `reference_anchor` 锚定有效；② `format_check` 0 错 0 警；③ `coverage_check` 100% 映射；④ `baseline-profiles.json` 主线画像对齐 + 标题体检 + 零元教学词；⑤ MathML Core 6 项硬红线（0 `<merror>` / 0 裸 `$` / 0 裸块级公式 / 0 未包拉伸括号 / 0 左偏组合重音 / 0 错位下标撇号）；⑥ 隐私与图片存在性；⑦ Playwright 四视口（756px 中/大字号、1158px 横屏、1440px 桌面）**0 横向溢出、0 块级公式裁切、0 行内公式溢出** + 灯箱/三档切换/Aa 锚点锁定实测。
+   - 若报任何公式溢出，脚本会直接给出 `正文N.md:行号`，一轮精准折行后复测至全 PASS。
+   - **视觉终审**：用 Read 查看 `/tmp/<简称>_qa_shots` 里的 4 张 756px 截图，确认无肉眼可见排版瑕疵。
+   > *可选实验附注*：`harbor/` 目录保留了基于隔离沙箱的自动做题与杠精审计脚本（`harbor/README.md`），仅供需要极限压力测试时选跑，不属于常规生产流程。
+9. **收尾与留痕**：
+   - 更新 `开始阅读.html`、`00 阅读指南.md`、`docs/status.md`、本课制作记录与 `docs/03 决策与修订日志.md`。
+   - 同步开源仓前必须通过隐私拦截（`zsh deploy/sync-open-source.sh`）。
+
+## 四、交付说明格式
+
+用中文简明回报：覆盖范围、主线、题量（例题/习题/折叠）、`audit_lecture.py` 门禁结果、数学独立核验通过率、发现的材料/教材勘误（最重要的 2–3 条）、缺失材料、以及文件绝对路径链接。

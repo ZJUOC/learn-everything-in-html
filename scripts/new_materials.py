@@ -10,17 +10,22 @@ ROOT 同 reader/common.py（环境变量 LECTURE_ROOT）。
 import hashlib, json, re, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent / 'reader'))
-from common import REC
+from common import ARCHIVE, CONFIGS, COURSE_DOCS, DOCS, FINGERPRINTS, IS_V2, REC, STATE
 
 SKIP = {'.DS_Store'}
 args = sys.argv[1:]
 mark = '--mark' in args
 dirs = [Path(a).expanduser() for a in args if a != '--mark']
-db_path = REC / '材料指纹.json'
+db_path = FINGERPRINTS
 db = json.loads(db_path.read_text()) if db_path.exists() else {}
 known = set(db.values())
-for md in [f for d in ('.', '归档', '构建') for ext in ('md', 'json') for f in (REC / d).glob(f'*.{ext}')]:
-    known |= {h[:12] for h in re.findall(r'\b[0-9a-f]{12,64}\b', md.read_text(errors='ignore'))}
+scan_dirs = (DOCS, COURSE_DOCS, ARCHIVE, CONFIGS, STATE) if IS_V2 else (REC, REC / '归档', REC / '构建')
+for d in scan_dirs:
+    if not d.is_dir():
+        continue
+    for ext in ('md', 'json'):
+        for md in d.rglob(f'*.{ext}') if IS_V2 and d in (ARCHIVE, DOCS) else d.glob(f'*.{ext}'):
+            known |= {h[:12] for h in re.findall(r'\b[0-9a-f]{12,64}\b', md.read_text(errors='ignore'))}
 
 new = []
 for d in dirs:
@@ -33,4 +38,5 @@ for f, h in new:
 print(f'共 {len(new)} 个新文件' + ('，已登记' if mark and new else ''))
 if mark and new:
     db.update({str(f): h for f, h in new})
+    db_path.parent.mkdir(parents=True, exist_ok=True)
     db_path.write_text(json.dumps(db, ensure_ascii=False, indent=1))

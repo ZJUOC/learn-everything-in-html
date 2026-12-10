@@ -1,0 +1,62 @@
+{
+  "task_id": "pde_ch2_wave_halfline",
+  "title": "偏微分方程 · 行波法、半无界奇偶延拓、Duhamel 与第一象限 C2 拼接（高区分度硬题库）",
+  "design_notes": "5 道均未在讲义中出现过的多步偏微硬变式题，专考易踩坑的反射区界限、偶延拓、非齐次边界齐次化、波速 a≠1 负外力 Duhamel、以及第一象限跨特征线 C2 相容条件，全部经 SymPy 独立验算。",
+  "problems": [
+    {
+      "id": "W1_odd_ext_reflection",
+      "archetype": "半无界固定端奇延拓（反射区陷阱）",
+      "prompt": "考虑半无界固定端波动方程定解问题：u_tt = 4*u_xx (x>0, t>0)，边界 u(0,t)=0，初值 u(x,0)=x^2，u_t(x,0)=0 (x>=0)。求反射区点 (x, t) = (1, 2) 处的精确解 u(1, 2)（写成最简整数或分数）。",
+      "format_hint": "整数或最简分数",
+      "grader": {
+        "type": "numeric",
+        "expected": 8.0,
+        "tol": 0.001
+      }
+    },
+    {
+      "id": "W2_even_ext_reflection",
+      "archetype": "半无界自由端偶延拓（速度积分折返）",
+      "prompt": "考虑半无界自由端波动方程定解问题：u_tt = 9*u_xx (x>0, t>0)，边界 u_x(0,t)=0，初值 u(x,0)=0，u_t(x,0)=x (x>=0)。求点 (x, t) = (1, 1) 处的精确解 u(1, 1)（写成最简分数）。",
+      "format_hint": "最简分数，如 5/3",
+      "grader": {
+        "type": "numeric",
+        "expected": 1.6666666667,
+        "tol": 0.001
+      }
+    },
+    {
+      "id": "W3_nonhomo_boundary_homogenize",
+      "archetype": "半无界非齐次边界齐次化 + 奇延拓",
+      "prompt": "考虑半无界非齐次边界波动问题：u_tt = u_xx (x>0, t>0)，边界 u(0,t) = t^2 (t>=0)，初值 u(x,0)=0，u_t(x,0)=2*x (x>=0)。求反射区点 (x, t) = (1, 4) 处的精确解 u(1, 4)（写成整数或分数）。",
+      "format_hint": "整数或最简分数",
+      "grader": {
+        "type": "numeric",
+        "expected": 17.0,
+        "tol": 0.001
+      }
+    },
+    {
+      "id": "W4_duhamel_negative_forcing",
+      "archetype": "波速 a=2 负外力 Duhamel 二重积分",
+      "prompt": "考虑无界受迫波动问题：u_tt = 4*u_xx - 12*x (-inf<x<+inf, t>0)，双零初值 u(x,0)=0, u_t(x,0)=0。求点 (x, t) = (2, 3) 处的精确解 u(2, 3)（注意正负号）。",
+      "format_hint": "带正负号的整数",
+      "grader": {
+        "type": "numeric",
+        "expected": -108.0,
+        "tol": 0.001
+      }
+    },
+    {
+      "id": "W5_first_quadrant_c2_compat",
+      "archetype": "第一象限特征分界线 C2 光滑相容条件",
+      "prompt": "在第一象限 x>=0, y>=0 上考虑双曲型方程 u_xx - 2*u_xy - 3*u_yy = 0 (x>0, y>0)，给定底边初值 u(x,0)=0, u_y(x,0)=4*x (x>=0) 与左边界 u(0,y)=f(y) (y>=0)。要使分片解 u(x,y) 跨过从原点穿入第一象限的特征分界线达到 C^2 光滑，f(y) 在 y=0 处的二阶导数 f''(0) 必须等于多少？（写成最简分数）",
+      "format_hint": "带正负号的最简分数，如 -8/3",
+      "grader": {
+        "type": "numeric",
+        "expected": -2.6666666667,
+        "tol": 0.001
+      }
+    }
+  ]
+}

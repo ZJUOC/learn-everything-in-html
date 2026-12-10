@@ -8,7 +8,7 @@ derive.py 生成页面时自动调用 apply()；样式（荧光颜色 / 加粗 /
 """
 import re, sys
 from bs4 import BeautifulSoup, NavigableString
-from common import REC
+from common import KEYWORDS
 
 def plain(p):
     out = []
@@ -37,7 +37,7 @@ def wrap(p, soup, word):
 
 
 def apply(soup, course):
-    src = REC / '词语荧光' / f'{course}.txt'
+    src = KEYWORDS / f'{course}.txt'
     paras = [p for p in soup.main.find_all(['p', 'li'])
              if not p.find_parent(['figcaption', 'table', 'nav']) and not p.find(['p', 'li'])]
     texts = [plain(p) for p in paras]
@@ -66,7 +66,7 @@ def apply(soup, course):
 
 if __name__ == '__main__':
     from highlight import highlighted
-    for course in sys.argv[1:] or sorted(f.stem for f in (REC / '词语荧光').glob('*.txt')):
+    for course in sys.argv[1:] or sorted(f.stem for f in KEYWORDS.glob('*.txt')):
         soup = highlighted(course)
         done, bold, miss = apply(soup, course)
         print(course, f'标了 {done} 处，{bold} 处原本已加粗', f'{len(miss)} 个问题')

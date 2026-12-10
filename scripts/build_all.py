@@ -8,9 +8,9 @@ import json, os, subprocess, sys
 from pathlib import Path
 H = Path(__file__).resolve().parent
 sys.path.insert(0, str(H / 'reader'))
-from common import REC, ROOT
+from common import CONFIGS, ROOT
 
-cfgs = sorted((REC / '构建').glob('*构建配置.json'))
+cfgs = sorted(CONFIGS.glob('*构建配置.json'))
 for cfg in cfgs:
     r = subprocess.run([sys.executable, str(H / 'build_lecture.py'), str(cfg)], capture_output=True, text=True)
     if r.returncode:

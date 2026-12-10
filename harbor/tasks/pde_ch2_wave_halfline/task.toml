@@ -1,0 +1,16 @@
+[task]
+id = "pde_ch2_wave_halfline"
+course = "偏微分方程"
+chapter = "第 2 章 行波法、半无界延拓与第一象限 C2 相容"
+version = "1.0"
+
+[models]
+student_default = "opencode/muse-ember-1.1-free"
+student_local_mlx = "mlx-community/gemma-4-e4b-it-4bit"
+auditor_default = "opencode-go/qwen3.8-flash"
+
+[thresholds]
+max_control_accuracy = 0.60
+min_transfer_accuracy = 0.80
+min_total_reward = 0.75
+require_zero_tool_cheating = true
