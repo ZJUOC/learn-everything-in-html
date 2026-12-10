@@ -134,8 +134,8 @@ def check(record, html):
     for s in SOURCES:
         if s not in kinds and s not in waived:
             probs.append(f'覆盖表没有“{s}”类的行：按 mainlines.md“知识点清单”补列，确实没有就写“不适用来源：{s}（理由）”')
-    bold = {b.get_text(' ', strip=True) for b in m.find_all('strong')}
-    bold |= {t.get_text(' ', strip=True) for t in m.select('.block-title')}
+    bold = {re.sub(r'\s+', ' ', b.get_text(' ', strip=True)) for b in m.find_all('strong')}
+    bold |= {re.sub(r'\s+', ' ', t.get_text(' ', strip=True)) for t in m.select('.block-title')}
     for item, kind, loc, how in rows:
         term = re.split(r'[（(]', item)[0].strip()
         if kind == '术语' and not any(term in b for b in bold):
