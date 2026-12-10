@@ -459,6 +459,21 @@ table.clean tr:last-child td { border-bottom: 0; }
   gap: 10px;
   padding: 14px;
 }
+.page figure.slide {
+  grid-template-columns: 1fr;
+}
+.page figure.slide img {
+  max-height: none;
+  width: 100%;
+}
+.page figure.slide figcaption {
+  text-align: center;
+}
+.chapter-hint {
+  font-family: var(--sans);
+  font-size: 0.78em;
+  color: var(--muted);
+}
 @media (max-width: 760px) {
   .page figure {
     grid-template-columns: 1fr;
@@ -568,7 +583,54 @@ NON_STRETCH_ACCENTS = {"\u02dc", "\u02c6", "\u02d9", "\u00a8"}
 PRIME_CHARS = {"\u2032", "\u2033", "\u2034", "'"}
 
 
-def enhance_body(draft_html: str, asset_prefix: str = "资源") -> tuple[str, str, str, dict]:
+def _probe_image_dims(img_path: Path) -> tuple[int, int] | None:
+    if not img_path.is_file():
+        return None
+    ext = img_path.suffix.lower()
+    if ext == ".svg":
+        try:
+            head = img_path.read_text(encoding="utf-8", errors="ignore")[:2048]
+            mw = re.search(r'\bwidth=["\']([0-9.]+)', head)
+            mh = re.search(r'\bheight=["\']([0-9.]+)', head)
+            if mw and mh:
+                return max(1, round(float(mw.group(1)))), max(1, round(float(mh.group(1))))
+            mv = re.search(r'\bviewBox=["\'][\d.\-]+\s+[\d.\-]+\s+([0-9.]+)\s+([0-9.]+)', head)
+            if mv:
+                return max(1, round(float(mv.group(1)))), max(1, round(float(mv.group(2))))
+        except Exception:
+            return None
+        return None
+    try:
+        from PIL import Image
+        with Image.open(img_path) as im:
+            return im.size
+    except Exception:
+        return None
+
+
+def _estimate_chapter_height(h2, body_nodes) -> int:
+    text_len = len(re.sub(r"\s+", "", h2.get_text()))
+    imgs = 0
+    disp_math = 0
+    blocks = 1
+    for n in body_nodes:
+        if isinstance(n, NavigableString):
+            text_len += len(re.sub(r"\s+", "", str(n)))
+            continue
+        if not getattr(n, "name", None):
+            continue
+        t = len(re.sub(r"\s+", "", n.get_text()))
+        for ann in n.find_all("annotation"):
+            t -= len(re.sub(r"\s+", "", ann.get_text()))
+        text_len += max(0, t)
+        imgs += len(n.find_all("img")) + (1 if n.name == "img" else 0)
+        disp_math += len(n.find_all("math", attrs={"display": "block"}))
+        blocks += len(n.find_all(["p", "li", "tr", "h3", "h4", "summary", "figcaption"])) + 1
+    est = int(round(0.75 * text_len + 360 * imgs + 28 * disp_math + 24 * blocks))
+    return max(600, min(60000, est))
+
+
+def enhance_body(draft_html: str, asset_prefix: str = "资源", asset_root: Path | None = None) -> tuple[str, str, str, dict]:
     soup = BeautifulSoup(draft_html, "html.parser")
     main = soup.main
     if main is None:
@@ -714,13 +776,24 @@ def enhance_body(draft_html: str, asset_prefix: str = "资源") -> tuple[str, st
             det.append(inner)
 
     stats["figures"] = len(main.find_all("figure"))
-    # 若输出位于项目子目录，同步改写正文中相对路径 资源/...
-    if asset_prefix and asset_prefix != "资源":
-        prefix_clean = asset_prefix.rstrip("/")
-        for img in main.find_all("img"):
-            src = img.get("src", "")
-            if src.startswith("资源/"):
-                img["src"] = f"{prefix_clean}/{src[3:]}"
+    # 为所有图片注入 loading="lazy" decoding="async" 与真实宽高（零首屏抢带宽、零 CLS）
+    for img in main.find_all("img"):
+        src = img.get("src", "")
+        if not img.get("loading"):
+            img["loading"] = "lazy"
+        if not img.get("decoding"):
+            img["decoding"] = "async"
+        if asset_root and src and not src.startswith(("http://", "https://", "data:")):
+            dims = _probe_image_dims((asset_root / src).resolve())
+            if dims:
+                if not img.get("width"):
+                    img["width"] = str(dims[0])
+                if not img.get("height"):
+                    img["height"] = str(dims[1])
+        # 若输出位于项目子目录，同步改写正文中相对路径 资源/...
+        if asset_prefix and asset_prefix != "资源" and src.startswith("资源/"):
+            prefix_clean = asset_prefix.rstrip("/")
+            img["src"] = f"{prefix_clean}/{src[3:]}"
 
     # 6b. 书刊级三层标题结构美化
     for h2_el in main.find_all("h2"):
@@ -821,14 +894,21 @@ def enhance_body(draft_html: str, asset_prefix: str = "资源") -> tuple[str, st
             toc_parts.append(f'  <a href="#{html.escape(h2_id)}">{html.escape(h2_title)}</a>')
 
         inner_html = str(h2) + "\n" + "".join(str(n) for n in body_nodes)
+        est_h = _estimate_chapter_height(h2, body_nodes)
         new_main_parts.append(
-            f'<article class="chapter" data-ch-title="{html.escape(h2_title)}">\n{inner_html}\n</article>'
+            f'<article class="chapter" data-ch-title="{html.escape(h2_title)}" style="contain-intrinsic-size:auto {est_h}px">\n{inner_html}\n</article>'
         )
 
     for fn in footer_nodes:
         new_main_parts.append(str(fn))
 
-    return "\n".join(new_main_parts), "\n".join(toc_parts), first_crumb, stats
+    # 8. HTML5 MathML 冗余属性清理（HTML5 解析器自动识别 <math> 命名空间且默认 display="inline"，
+    #    去除 xmlns 与 display="inline" 零视觉变化、保留全部 <annotation> 以支持 LaTeX 复制与门禁反查）
+    body_out = "\n".join(new_main_parts)
+    body_out = body_out.replace(' xmlns="http://www.w3.org/1998/Math/MathML"', "")
+    body_out = body_out.replace('<math display="inline">', "<math>")
+    body_out = body_out.replace('<math display="inline" ', "<math ")
+    return body_out, "\n".join(toc_parts), first_crumb, stats
 
 
 def build_hybrid(
@@ -841,10 +921,13 @@ def build_hybrid(
     latin_font_dir: str = "",
     home_href: str = "开始阅读.html",
     shell_path: Path = DEFAULT_SHELL,
+    asset_root: Path | None = None,
 ) -> dict:
     shell = shell_path.read_text(encoding="utf-8")
     draft_html = draft_path.read_text(encoding="utf-8")
-    body_html, toc_html, first_crumb, stats = enhance_body(draft_html, asset_prefix=asset_prefix)
+    body_html, toc_html, first_crumb, stats = enhance_body(
+        draft_html, asset_prefix=asset_prefix, asset_root=asset_root or out_path.parent
+    )
 
     # 动态处理拉丁字体：仅当本机存在 AnthropicSerif/Sans.woff2 时保留 @font-face，避免异机 404
     if latin_font_dir:
@@ -921,26 +1004,27 @@ def build_hybrid(
         1,
     )
 
-    old_set_mode = """    document.querySelectorAll('.fold').forEach(f => {
-      const need = rank[f.dataset.min || 'std'] || 2;
-      f.classList.toggle('open', r >= need);
-    });"""
-    new_set_mode = """    document.querySelectorAll('.fold').forEach(f => {
-      const need = rank[f.dataset.min || 'std'] || 2;
-      f.classList.toggle('open', r >= need);
-    });
-    document.querySelectorAll('main details').forEach(d => {
-      const k = d.dataset.kind || 'extra';
-      if (m === 'exam') d.open = false;
-      else if (m === 'std') d.open = (k === 'brief');
-      else d.open = true;
-    });"""
-    assert old_set_mode in page, "shell 模板缺少 setMode 片段"
+    old_set_mode = """  root.querySelectorAll('.fold').forEach(f => {
+    const need = rank[f.dataset.min || 'std'] || 2;
+    f.classList.toggle('open', r >= need);
+  });"""
+    new_set_mode = """  root.querySelectorAll('.fold').forEach(f => {
+    const need = rank[f.dataset.min || 'std'] || 2;
+    f.classList.toggle('open', r >= need);
+  });
+  const detScope = root === document ? document.querySelectorAll('main details') : root.querySelectorAll('details');
+  detScope.forEach(d => {
+    const k = d.dataset.kind || 'extra';
+    if (m === 'exam') d.open = false;
+    else if (m === 'std') d.open = (k === 'brief');
+    else d.open = true;
+  });"""
+    assert old_set_mode in page, "shell 模板缺少 applyModeToRoot 片段"
     page = page.replace(old_set_mode, new_set_mode, 1)
 
     page = page.replace(
-        "document.querySelectorAll('figure.pic img').forEach(img => {",
-        "document.querySelectorAll('main figure img').forEach(img => {",
+        "const img = e.target.closest('figure.pic img');",
+        "const img = e.target.closest('main figure img');",
         1,
     )
     page = page.replace(
@@ -955,70 +1039,164 @@ def build_hybrid(
     )
 
     extra_js = r"""<script>
-// 10. 展示型公式自动矢量防裁切（超宽公式在 0.72x–1.0x 间柔和缩小字号；极窄屏保留触控横滑与右缘渐隐）
+// 10. 展示型公式自动矢量防裁切（读写严格分批 + IntersectionObserver 按可见章节懒适配，零布局抖动）
 (function() {
   const MIN_SCALE = 0.72;
   const BASE_EM = 1.07;
+  let fitGen = 1;
+  const visibleChapters = new Set();
+
   function syncScrollHint(box) {
     if (!box.classList.contains('is-scrollable')) return;
     const atEnd = box.scrollLeft + box.clientWidth >= box.scrollWidth - 4;
     box.classList.toggle('scrolled-end', atEnd);
   }
-  function fitScope(root) {
-    const boxes = root
-      ? root.querySelectorAll('.display.math')
-      : document.querySelectorAll('main .display.math');
+
+  function fitBoxesBatched(boxes) {
+    const active = [];
     for (const box of boxes) {
       if (box.offsetParent === null) continue;
       const m = box.querySelector('math[display="block"]');
       if (!m) continue;
-      m.style.fontSize = '';
-      box.classList.remove('is-scrollable', 'scrolled-end');
-      const cw = box.clientWidth - 10;
+      active.push({ box, m });
+    }
+    if (!active.length) return;
+    // Phase 1 (WRITE): 一次性清除旧缩放与滚动提示类
+    for (const it of active) {
+      if (it.m.style.fontSize) it.m.style.fontSize = '';
+      it.box.classList.remove('is-scrollable', 'scrolled-end');
+    }
+    // Phase 2 (READ): 单次统一测量容器宽度与公式自然宽度
+    const toScale = [];
+    for (const it of active) {
+      const cw = it.box.clientWidth - 10;
       if (cw <= 40) continue;
-      const mw = Math.max(m.getBoundingClientRect().width, m.scrollWidth || 0);
+      const mw = Math.max(it.m.getBoundingClientRect().width, it.m.scrollWidth || 0);
       if (mw > cw + 1) {
-        const ratio = cw / mw;
-        const scale = Math.max(MIN_SCALE, ratio * 0.98);
-        m.style.fontSize = (BASE_EM * scale).toFixed(3) + 'em';
-        const mw2 = Math.max(m.getBoundingClientRect().width, m.scrollWidth || 0);
-        if (mw2 > cw + 2) {
-          box.classList.add('is-scrollable');
-          syncScrollHint(box);
-        }
+        const scale = Math.max(MIN_SCALE, (cw / mw) * 0.98);
+        toScale.push({ box: it.box, m: it.m, cw, scale });
+      }
+    }
+    if (!toScale.length) return;
+    // Phase 3 (WRITE): 一次性写入缩小的字号
+    for (const it of toScale) {
+      it.m.style.fontSize = (BASE_EM * it.scale).toFixed(3) + 'em';
+    }
+    // Phase 4 (READ): 仅对被缩放过的少量公式做一次复测
+    const scrollable = [];
+    for (const it of toScale) {
+      const mw2 = Math.max(it.m.getBoundingClientRect().width, it.m.scrollWidth || 0);
+      if (mw2 > it.cw + 2) scrollable.push(it.box);
+    }
+    // Phase 5 (WRITE): 标记仍需横滑的极宽公式
+    for (const box of scrollable) {
+      box.classList.add('is-scrollable');
+      syncScrollHint(box);
+    }
+  }
+
+  function fitChapter(ch) {
+    if (!ch || ch.classList.contains('ch-lazy') || ch._fitGen === fitGen) return;
+    ch._fitGen = fitGen;
+    fitBoxesBatched(ch.querySelectorAll('.display.math'));
+  }
+
+  function fitVisibleChapters() {
+    if (visibleChapters.size) {
+      for (const ch of visibleChapters) fitChapter(ch);
+    } else {
+      const chs = document.querySelectorAll('main article.chapter');
+      if (chs.length) {
+        fitChapter(chs[0]);
+        if (chs[1]) fitChapter(chs[1]);
+      } else {
+        fitBoxesBatched(document.querySelectorAll('main .display.math'));
       }
     }
   }
-  window.fitDisplayMath = fitScope;
-  document.querySelectorAll('main .display.math').forEach(box => {
-    box.addEventListener('scroll', () => syncScrollHint(box), { passive: true });
-  });
+
+  // 显式调用 window.fitDisplayMath()（如门禁全页校验或打印前）对全书做一次分批适配；带 root 则只适配局部
+  window.fitDisplayMath = function(root) {
+    if (root) {
+      fitBoxesBatched(root.querySelectorAll('.display.math'));
+      return;
+    }
+    document.documentElement.classList.add('cv-off');
+    document.querySelectorAll('main img[loading="lazy"]').forEach(img => { img.loading = 'eager'; });
+    fitGen++;
+    fitBoxesBatched(document.querySelectorAll('main .display.math'));
+    document.querySelectorAll('main article.chapter').forEach(ch => { ch._fitGen = fitGen; });
+  };
+  window.__fitChapterNow = function(ch) {
+    if (!ch) return;
+    ch._fitGen = 0;
+    fitChapter(ch);
+  };
+
   let fitTimer = 0;
-  function scheduleFit(root) {
+  function scheduleFitVisible(bumpGen) {
+    if (bumpGen) fitGen++;
     if (fitTimer) cancelAnimationFrame(fitTimer);
     fitTimer = requestAnimationFrame(() => {
       fitTimer = 0;
-      fitScope(root);
+      fitVisibleChapters();
     });
   }
-  if (document.fonts && document.fonts.ready) {
-    document.fonts.ready.then(() => scheduleFit());
+
+  const mainEl = document.querySelector('main');
+  if (mainEl) {
+    mainEl.addEventListener('scroll', e => {
+      if (e.target && e.target.classList && e.target.classList.contains('display')) {
+        syncScrollHint(e.target);
+      }
+    }, { passive: true, capture: true });
+    mainEl.addEventListener('toggle', e => {
+      const d = e.target;
+      if (d && d.tagName === 'DETAILS' && d.open) {
+        requestAnimationFrame(() => fitBoxesBatched(d.querySelectorAll('.display.math')));
+      }
+    }, true);
   }
-  scheduleFit();
+
+  let io = null;
+  if (typeof IntersectionObserver !== 'undefined') {
+    io = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        const ch = entry.target;
+        if (entry.isIntersecting) {
+          visibleChapters.add(ch);
+          fitChapter(ch);
+        } else {
+          visibleChapters.delete(ch);
+        }
+      }
+    }, { rootMargin: '900px 0px' });
+    document.querySelectorAll('main article.chapter').forEach(ch => io.observe(ch));
+  }
+  window.__fitObserveChapter = ch => { if (io && ch) io.observe(ch); };
+
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => scheduleFitVisible(true));
+  }
+  scheduleFitVisible(false);
+
   window.addEventListener('resize', () => {
     if (typeof isPinching !== 'undefined' && isPinching) return;
     if (window.visualViewport && window.visualViewport.scale > 1.02) return;
-    scheduleFit();
+    scheduleFitVisible(true);
   }, { passive: true });
-  document.querySelectorAll('main details').forEach(d => {
-    d.addEventListener('toggle', () => { if (d.open) scheduleFit(d); });
+  window.addEventListener('beforeprint', () => {
+    document.documentElement.classList.add('cv-off');
   });
   if (window.v3Hooks && window.v3Hooks.onMode) {
-    window.v3Hooks.onMode.push(() => scheduleFit());
+    window.v3Hooks.onMode.push(() => scheduleFitVisible(true));
   }
   document.querySelectorAll('[data-fsize-opt], [data-crowd-opt], #tocPin').forEach(btn => {
     btn.addEventListener('click', () => {
-      withScrollLock(() => fitScope());
+      withScrollLock(() => {
+        fitGen++;
+        fitVisibleChapters();
+      });
     });
   });
 })();
@@ -1130,6 +1308,7 @@ def main():
         latin_font_dir=latin_font_dir,
         home_href=rel_home,
         shell_path=shell_path,
+        asset_root=root_dir if inp.suffix.lower() == ".json" else out_path.parent,
     )
     print(json.dumps(res, ensure_ascii=False, indent=2))
 

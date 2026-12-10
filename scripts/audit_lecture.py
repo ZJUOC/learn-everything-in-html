@@ -364,14 +364,22 @@ def audit_browser(html_path: Path, md_sources: list[tuple[str, list[str]]], shot
                 else:
                     interactions["aa_scroll_drift_px"] = "skipped"
 
-            # 全部展开并执行排版量测
-            page.evaluate(f"""() => {{
+            # 全部展开并执行排版量测（兼容 loading="lazy" 与 content-visibility: auto）
+            page.evaluate(f"""async () => {{
                 document.documentElement.setAttribute('data-fsize', '{fsize}');
                 document.documentElement.setAttribute('data-size', '{fsize}');
+                document.documentElement.classList.add('cv-off');
                 document.querySelectorAll('main details').forEach(d => d.open = true);
+                const imgs = Array.from(document.querySelectorAll('main img'));
+                imgs.forEach(i => {{ if (i.loading === 'lazy') i.loading = 'eager'; }});
+                await Promise.all(imgs.map(i => i.complete ? Promise.resolve() : new Promise(res => {{
+                    i.addEventListener('load', res, {{ once: true }});
+                    i.addEventListener('error', res, {{ once: true }});
+                    setTimeout(res, 3000);
+                }})));
                 if (window.fitDisplayMath) window.fitDisplayMath();
             }}""")
-            page.wait_for_timeout(350)
+            page.wait_for_timeout(200)
 
             res = page.evaluate("""() => {
                 const docOv = Math.round(document.documentElement.scrollWidth - document.documentElement.clientWidth);
