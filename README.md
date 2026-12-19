@@ -1,9 +1,15 @@
 # Learn everything in HTML · 讲义 Skill（v4 Reference-First）
 
-> **核心黄金论点**：只要 Agent 在动笔前**完整精读并锚定同领域的高分旧讲义**，写出来的讲义在理解性、节奏与排版上就不会跑偏。
-> **两层职责切分**：① **工具直接编测层**（响应式书刊壳子、五大色块、4 重 MathML Core 净化、四视口 0 溢出与行号反查、覆盖表、基线硬阈值、SymPy 算术验算）由 `scripts/lecture.py` + `build_hybrid.py` + `audit_lecture.py` 100% 确定性托底；② **语义理解参考层（S1–S4，~6,000 字）**由 `lecture.py ref` 按学科下发精纯切片与 `what_to_emulate` 看点，跨机空白仓自动回退 Skill 内置 `references/exemplars/` 无删节范本。
+新真题课默认使用[题眼 v1](references/qiyan/contract.md)。真题确定终点，读者已有知识决定起点。看[认可段](references/qiyan/approved.md)、[十维复核](references/qiyan/review.md)与[复现实验](references/qiyan/experiment.md)。旧课程不自动迁移。
 
-把学习材料整合成能独立自学、同时原生适配桌面与 iPad mini 8 的 HTML 讲义（原名 course-lecture-notes）。目前支持三种输入：
+```bash
+# 在 Skill 根目录即可给没有共享文件的主笔交接。另附任务单，不寄送无权访问的原卷。
+python3 scripts/lecture.py ref --domain physics --print-subagent-brief --standalone
+# 续写时改用 --course 简称，加 --unit1 已校准首单元.md，在项目内运行
+python3 scripts/lecture.py check-section references/qiyan/physics.md
+```
+
+支持 `math`、`physics`、`circuits`、`prob`，另有非应试 `research`。产出适配桌面与 iPad 的独立 HTML 讲义。支持三种输入：
 
 - **课堂转写（含嵌图 DOCX）+ 课件 PDF + 教材**；
 - **只有一本教材**（扫描版也行）：按目录选章节，逐页看图读书，例题和章末习题都整理进讲义；
@@ -14,7 +20,7 @@
 - 学一门课：**真题驱动（默认首选 · 面向期末考）**——先查本地历年卷；若无历年题库，先用 `ego-browser`（ego-lite）等已登录浏览器工具去浙大 `cc98.org`（遵守校园网与频率限制）搜集历年期末回忆卷与小测建库，再配 `Unit 0 考试地图`，以历年真题/小测领衔各节开篇与正式习题，作业题按 T1–T4 分层折叠；同时覆盖全部概念、定义、定理、证明与应用，由覆盖表与 `coverage_check.py` 核对。其余可选主线：例题驱动（仅无历年卷兜底）、概念体系、课堂顺序、题型归纳。
 - 学一个领域：**问题驱动**（默认推荐）、发展脉络、概念体系、论文精读；不提供以题目为中心的主线。
 
-每门课只出**一个页面**：正文带分色荧光，右侧阅读面板可切换概念关系图、概念大纲、荧光地图，右下是公式区：默认列出当前单元的定义、定理、结论公式，跟着阅读位置走，一键切到全书公式。
+每门课一个页面。题眼正文共用速览、顺读、细算三档；接手、辨析、独立验收单独揭答。技术门禁不能代替编辑审稿或学生限时试答。
 
 这是一个 [Claude Code](https://claude.com/claude-code) Skill（也适用于读 `SKILL.md` 的其他代理）。
 
@@ -22,7 +28,7 @@
 
 | 阶段 | 脚本 | 作用 |
 |---|---|---|
-| 统一 CLI | `scripts/lecture.py` | 一站式 5 命令：`ref`（拉 S1–S4 语义切片与子代理锚定块）、`init`、`build`、`audit`、`status` |
+| 统一 CLI | `scripts/lecture.py` | `ref`（S1–S4 独立交接）、`init`、`check-section`、`build`、`audit`、`status` |
 | 建项目 | `scripts/new_project.py` | 新建 v4 项目或加一门课：目录、`references/catalog.json`、配置（含 `reference_anchor`）、制作记录、`AGENTS.md` |
 | 读教材 | `scripts/textbook.py` | 看书签目录、判断有无文字层；按页渲染成图，附文字层或 OCR 供检索 |
 | 盘点 | `scripts/new_materials.py` | 只列出还没处理过的材料（按 SHA-256 前 12 位比对记录） |
@@ -38,7 +44,7 @@
 | 格式 | `scripts/format_check.py` | 检查不随主线变化的格式（学习路线、块标题、例题编号、练习与概念检查）；多份对照时列出结构画像 |
 | 验收 | `scripts/desktop_qa.py` | Playwright 桌面截图，检查公式解析错误、残留 `$`、图片、锚点和阅读面板三种视图 |
 
-### 阅读页面
+### 旧版 v2 阅读页面
 
 - **荧光**：按句子作用分色：结论、方法、例子、易错、概念；另有手工挑的**词语荧光**（数据在 `制作记录/词语荧光/<课程>.txt`）和 `dense.py` 按分句自动补的浅一档**密集荧光**（约每 6 个汉字一处，只给视线落点）。底部按钮可换颜色、开关各类，“原文”一键去掉全部荧光。
 - **右栏三种视图**：**概念**——当前小节的概念关系图，A → B 表示 B 用到 A，点概念跳到原文；概念关系是**手工整理**的文本文件，格式见 [`examples/概念关系示例.txt`](examples/概念关系示例.txt) 和 [`references/reader.md`](references/reader.md)，没有这个文件的课程只有另外两种视图。**大纲**——当前章的定义、定理、结论、例题、带框公式和关键词。**地图**——全部荧光句子的卡片。
@@ -87,7 +93,9 @@ python3 ~/.claude/skills/learn-everything-in-html/scripts/lecture.py --root ~/�
 
 依赖：Python 3（`beautifulsoup4`、`fonttools`、`Pillow`、`playwright`、`jieba`、`pymupdf`）、[Pandoc](https://pandoc.org)；扫描版教材的检索用 `tesseract`（含 chi_sim）。中文字体默认 `~/Library/Fonts/SourceHanSerifCN-VF.ttf`（可在构建配置里改），没有时页面用系统宋体。
 
-## 项目目录约定
+使用 Python 3.10+，为浏览器检查安装 Chromium（`python3 -m playwright install chromium`）。独立验算按学科安装 SymPy/SciPy。新项目源稿在 `content/lectures`，配置在 `pipeline/configs`，制作记录在 `docs/courses`，验算与报告在 `checks`。迁机后可设置 `LECTURE_SKILL_SCRIPTS` 为仓库的 `scripts` 目录。
+
+## 旧版项目目录约定
 
 ```
 ROOT/

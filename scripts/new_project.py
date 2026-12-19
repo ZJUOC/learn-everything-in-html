@@ -6,19 +6,12 @@
 import argparse, html, json, shutil
 from pathlib import Path
 
-SKILL_ROOT = Path(__file__).resolve().parent.parent
-SKILL_REFS = SKILL_ROOT / 'references'
-
-DOMAIN_FALLBACKS = {
-    'math': ('exemplars/L1-book-architecture.md', 'exemplars/L2-section-math-pde.md'),
-    'physics': ('exemplars/L1-book-architecture.md', 'exemplars/L2-section-physics-em.md'),
-    'prob': ('exemplars/L1-book-architecture.md', 'exemplars/L2-section-prob-stats.md'),
-    'research': ('exemplars/L1-book-architecture.md', 'exemplars/L2-section-physics-em.md'),
-}
+from lecture import SKILL_DOMAIN_DEFAULTS, load_catalog, resolve_ref_pack
+from qiyan import teaching_pack
 
 ap = argparse.ArgumentParser()
 ap.add_argument('root'); ap.add_argument('nn'); ap.add_argument('course'); ap.add_argument('short')
-ap.add_argument('--domain', default='math', choices=list(DOMAIN_FALLBACKS))
+ap.add_argument('--domain', default='math', choices=list(SKILL_DOMAIN_DEFAULTS))
 ap.add_argument('--mainline', required=True); ap.add_argument('--input', required=True)
 ap.add_argument('--kicker', default='LECTURE NOTES'); ap.add_argument('--source', default='')
 ap.add_argument('--fonts-from', default='~/Library/Mobile Documents/com~apple~CloudDocs/Academic/高效讲义/资源/物理字体')
@@ -36,31 +29,12 @@ def write_new(p, text):
         made.append(str(p.relative_to(ROOT)))
 
 
-def resolve_anchor(root: Path, domain: str) -> dict:
-    cat_p = root / 'references' / 'catalog.json'
-    l1_fb, l2_fb = DOMAIN_FALLBACKS[domain]
-    l1_val, l2_val = f'skill:{l1_fb}', f'skill:{l2_fb}'
-    if cat_p.is_file():
-        cat = json.loads(cat_p.read_text(encoding='utf-8'))
-        d = (cat.get('domains') or {}).get(domain, {})
-        for key, target in [('l1_architecture', 'l1'), ('l2_section', 'l2')]:
-            ent = d.get(key) or {}
-            loc = ent.get('local')
-            if loc and (root / loc).is_file():
-                lines = ent.get('lines')
-                val = f'{loc}:{lines[0]}-{lines[1]}' if lines else loc
-                if target == 'l1':
-                    l1_val = val
-                else:
-                    l2_val = val
-    return {
-        'domain': domain,
-        'l1': l1_val,
-        'l2': l2_val,
-        'l3': 'skill:exemplars/L3-pedagogy-contrasts.md',
-        'l4': 'skill:baseline-profiles.json',
-    }
-
+if a.domain == 'research' and a.mainline == '真题驱动':
+    ap.error('研究课使用论文精读或问题驱动，不使用真题驱动')
+if a.mainline == '真题驱动' or a.domain == 'research':
+    anchor = teaching_pack(ROOT, load_catalog(ROOT), a.domain)['reference_anchor']
+else:
+    anchor = resolve_ref_pack(ROOT, a.domain)['reference_anchor']
 
 font = ROOT / '资源' / f'{a.short}字体'
 (ROOT / '资源' / f'{a.short}原图').mkdir(parents=True, exist_ok=True)
@@ -76,7 +50,6 @@ if IS_LEGACY:
     for d in ['正文', '构建/底稿', '核验', '概念关系', '词语荧光', '智慧', '修订前备份', '归档']:
         (REC / d).mkdir(parents=True, exist_ok=True)
     cfg_dir = REC / '构建'
-    anchor = resolve_anchor(ROOT, a.domain)
     cfg = {'sources': [f'../正文/{a.short}正文1.md'], 'merged': f'{a.short}拼接稿.md', 'output': f'底稿/{page}.html', 'root': '../..',
            'pagetitle': a.course, 'course': a.course, 'coursesub': a.source, 'crumb': f'讲义 / {a.course}', 'kicker': a.kicker,
            'footer': f'本讲义依据 {a.source or "所列材料"} 整理改写。', 'footerlink': '',
@@ -89,7 +62,7 @@ else:
         'schema_version': 4,
         'architecture': 'v4-hybrid-reference-first',
         'name': ROOT.name,
-        'golden_thesis': '先精读并锚定同领域高分旧讲义，再按写前双契约写作与一键编校。',
+        'golden_thesis': '真题确定终点，前置决定起点，推演连接两者，陌生题独立作答检验迁移。',
         'paths': {
             'references': 'references',
             'reference_catalog': 'references/catalog.json',
@@ -117,32 +90,23 @@ else:
               'pipeline/configs', 'pipeline/scripts', 'pipeline/state', 'pipeline/.build/drafts',
               'checks/validators', 'checks/reports', 'deploy', 'archive/backups']:
         (ROOT / d).mkdir(parents=True, exist_ok=True)
-    # 空白仓初始化 references/catalog.json（自动指向 Skill 内置 L1-L4 范本；本仓出高分课后可直接回填 local 字段）
-    default_catalog = {
-        'schema_version': 1,
-        'golden_thesis': '先精读并锚定同领域高分旧讲义，再动笔写作。本仓产出成熟课程后，可将 local 字段指向本仓对应原稿。',
-        'domains': {
-            dom: {
-                'l1_architecture': {'local': None, 'skill_fallback': fbs[0], 'extra_skill': 'gold-specimens/specimen-blueprint-and-titles.md'},
-                'l2_section': {'local': None, 'skill_fallback': fbs[1]},
-                'l3_pedagogy': {'local': None, 'skill_fallback': 'exemplars/L3-pedagogy-contrasts.md'},
-                'l4_engineering': {'local': None, 'skill_fallback': 'exemplars/L4-engineering-templates.md', 'baseline_profile': 'baseline-profiles.json'},
-            }
-            for dom, fbs in DOMAIN_FALLBACKS.items()
-        }
-    }
+    default_catalog = {'schema_version': 3, 'teaching_styles': {'qiyan-v1': {'local': None}},
+                       'domains': {domain: {} for domain in SKILL_DOMAIN_DEFAULTS}}
     write_new(ROOT / 'references' / 'catalog.json', json.dumps(default_catalog, ensure_ascii=False, indent=2) + '\n')
     write_new(ROOT / 'pipeline' / 'scripts' / 'lecture.py', '''#!/usr/bin/env python3
 import os, subprocess, sys
 from pathlib import Path
-ROOT = Path(__file__).resolve().parents[2]
-SKILL_CLI = Path(os.environ.get("LECTURE_SKILL_SCRIPTS", "~/.claude/skills/learn-everything-in-html/scripts")).expanduser() / "lecture.py"
-if not SKILL_CLI.is_file():
-    sys.stderr.write(f"未找到 Skill CLI：{SKILL_CLI}\\n")
-    sys.exit(1)
-raise SystemExit(subprocess.call([sys.executable, str(SKILL_CLI), *sys.argv[1:]], cwd=str(ROOT), env={**os.environ, "LECTURE_ROOT": str(ROOT)}))
+root = Path(__file__).resolve().parents[2]
+override = os.environ.get("LECTURE_SKILL_SCRIPTS")
+paths = [Path(override).expanduser()] if override else [
+    Path.home() / ".claude/skills/learn-everything-in-html/scripts",
+    Path.home() / "Developer/ZJUOC/learn-everything-in-html/scripts",
+]
+scripts = next((p for p in paths if (p / "qiyan.py").is_file() and (p / "lecture.py").is_file()), None)
+if scripts is None:
+    raise SystemExit("请设置 LECTURE_SKILL_SCRIPTS 指向已安装的讲义 Skill 的 scripts 目录")
+raise SystemExit(subprocess.call([sys.executable, str(scripts / "lecture.py"), "--root", str(root), *sys.argv[1:]], cwd=root))
 ''')
-    anchor = resolve_anchor(ROOT, a.domain)
     cfg_dir = ROOT / 'pipeline' / 'configs'
     cfg = {'sources': [f'../../content/lectures/{a.nn}-{a.short}/{a.short}正文1.md'],
            'merged': f'../.build/{a.short}拼接稿.md', 'output': f'../.build/drafts/{page}.html', 'root': '../..',
@@ -154,6 +118,8 @@ raise SystemExit(subprocess.call([sys.executable, str(SKILL_CLI), *sys.argv[1:]]
     rec_path = ROOT / 'docs' / 'courses' / f'{a.nn}-{a.short}.md'
     next_src = f'content/lectures/{a.nn}-{a.short}/{a.short}正文1.md'
 
+if 'teaching_style' in anchor:
+    cfg.update(teaching_style=anchor['teaching_style'], transfer=True)
 write_new(cfg_dir / f'{a.short}构建配置.json', json.dumps(cfg, ensure_ascii=False, indent=1) + '\n')
 write_new(rec_path, f"""# {a.course} 制作记录
 
@@ -162,6 +128,7 @@ write_new(rec_path, f"""# {a.course} 制作记录
 - 来源：{a.source}
 - 主线：{a.mainline}（用户选定；改主线要先问用户）
 - 参考锚定（动笔前必读）：
+  - 教学契约：{anchor.get('teaching_style', a.mainline)}；先冻结留出题，再分配评分动作。
   - L1 宏观架构：`{anchor['l1']}`
   - L2 完整小节：`{anchor['l2']}`
   - L3 理解性对照：`{anchor['l3']}`
@@ -183,15 +150,14 @@ write_new(rec_path, f"""# {a.course} 制作记录
 """)
 write_new(ROOT / 'AGENTS.md', """# 讲义项目入口（AGENTS.md · v4 Reference-First 两层切分架构）
 
-> **黄金论点**：只要 Agent 动笔前**完整精读并锚定**同领域的高分旧讲义，写出来的讲义在理解性、推进节奏与排版上就不会跑偏。
-> **两层职责切分**：① **工具直接编测层**（版式壳子、MathML 6 红线、四视口 0 溢出、覆盖表、基线阈值、SymPy 算术）由 `lecture.py build --browser` 100% 确定性托底，勿浪费上下文临摹；② **语义理解参考层（S1–S4，总计 ~6,000 字）**必须精读，专注迁移主线张力、动机节奏、直觉翻译与排雷深度。
+先运行 `python3 pipeline/scripts/lecture.py ref --course <简称> --print-subagent-brief --standalone`。题眼 v1 真题课优先遵循包内契约；旧课不自动改，研究课按论文证据与模型边界，不套试卷。换机器设置 LECTURE_SKILL_SCRIPTS 为本 Skill 的 scripts 目录。无明确授权不发布。
 
-## 开工唯一前置铁律（不可跳过）
+## 开工与验收
 
 0. **面向期末考 · 五类资料源盘点与真题题库先行（课程类默认 `真题驱动`）**：
    - 开工先查本课材料目录（默认 `00_资料与课件/` + 公共教材库、`01_课堂转写/`、`02_作业与小测/`、`03_历年卷/`）及单课 `AGENTS.md`（若有）；缺课堂转写时可用校内回放工具（如 `zhiyun-classroom`）补拉；**若本地尚无历年题库**，先用 **`ego-browser`（ego-lite）** 或其他已登录校内会话的浏览器工具去校内论坛（如浙大 `cc98.org`）搜集历年期末回忆卷与任课老师小测（注意校园网/登录态与低频限流，剔除异学分卷，遇登录墙或验证码请用户处理，绝不绕过限制），归档建库并完成 T1–T4 考频分层后再动笔。
    - 冲突裁决优先级：**SymPy 独立验算 + 原卷/课件页面图 > 教材印刷版 > 板书/课件文字 > 论坛回忆卷文字 > ASR 语音转写**。
-   - `真题驱动` 讲义必须包含 **`## 0 考试地图与备考方法 {#exam-map}`**，各核心小节以 **`【期末真题】`/`【小测真题】`** 领衔，作业题仅作脚手架补盲或折叠进 `更多课本习题`。
+   - 真题课保留 `## 0 考试地图与备考方法 {#exam-map}`。开篇只取差一步的一问，讲清后回原题；变式与独立题分开。练习不等于学生实测。
 1. **先拉取并精读 S1–S3 语义切片**：动笔写任何一行讲义前，先执行：
    ```bash
    python3 pipeline/scripts/lecture.py ref --domain <math|physics|prob|research> --extract-s1-toc
@@ -199,7 +165,7 @@ write_new(ROOT / 'AGENTS.md', """# 讲义项目入口（AGENTS.md · v4 Referenc
    按其输出的 `what_to_emulate` 看点，用 `read_file` 精读 **S1 骨架与好坏标题 + S2 同领域完整无删节单节 + S3 晦涩 vs 懂的反面对照**（本仓有旧课优先读本仓，空白仓自动落回 Skill 内置无删节范本）。
 2. **写前双契约 + S4 活体锚点**：
    - **契约 1（骨架与标题）**：先输出一页《单元/小节标题 + 主打真题 + 本课锚定范本》，请用户确认后再写正文。
-   - **契约 2（Unit 1 样板校准 → 晋升为 S4）**：大书先只写第 1 单元，跑通编译与门禁后，Unit 1 自动晋升为全书 **S4 活体锚点**；写 Unit 2–N 或派子代理时，执行 `lecture.py ref --domain <域> --unit1 <Unit1路径> --print-subagent-brief` 将同源参考注入 Prompt。
+   - 首单元先做异题审稿与人工校准，不能靠构建晋升；后续 `ref --course <简称> --unit1 <首单元路径> --print-subagent-brief --standalone`。只向有权访问材料的写手发送。
 3. **一键编校闭环**：
    ```bash
    python3 pipeline/scripts/lecture.py init <NN> <课程名> <简称> --domain <域> --mainline <主线> --input <类型>

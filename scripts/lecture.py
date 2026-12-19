@@ -19,6 +19,10 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+if __package__:
+    from . import qiyan
+else:
+    import qiyan
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 SKILL_ROOT = SCRIPT_DIR.parent
@@ -102,7 +106,7 @@ SKILL_DOMAIN_DEFAULTS = {
         "label": "科研领域 / 论文精读 / 专题综述",
         "recommended_mainline": "论文精读",
         "s1": ("exemplars/L1-book-architecture.md", "gold-specimens/specimen-blueprint-and-titles.md"),
-        "s2": "exemplars/L2-section-physics-em.md",
+        "s2": "qiyan/research.md",
         "s3": "exemplars/L3-pedagogy-contrasts.md",
         "s4_eng": ("exemplars/L4-engineering-templates.md", "baseline-profiles.json"),
         "what_to_emulate": {
@@ -117,6 +121,11 @@ SKILL_DOMAIN_DEFAULTS = {
             ],
         },
     },
+}
+
+
+SKILL_DOMAIN_DEFAULTS["circuits"] = {
+    **SKILL_DOMAIN_DEFAULTS["physics"], "label": "电路与模拟电子技术", "s2": "qiyan/circuits.md"
 }
 
 
@@ -173,11 +182,14 @@ def resolve_ref_pack(root: Path, domain: str, unit1: str | None = None) -> dict:
         if loc:
             lp = (root / loc).resolve()
             if lp.is_file():
-                lines = entry.get("lines")
-                spec = f"{loc}:{lines[0]}-{lines[1]}" if lines else loc
+                start, stop = entry.get("start"), entry.get("stop")
+                spec = loc
+                if start or stop:
+                    qiyan.slice_text(lp, start, stop)
+                    spec += f"#{start or ''}..{stop or ''}"
                 return {
                     "source": "workspace", "path": str(lp), "rel": spec,
-                    "lines": lines, "exists": True,
+                    "start": start, "stop": stop, "exists": True,
                     "note": entry.get("section_name") or entry.get("why", ""),
                     "what_to_emulate": emulate,
                 }
@@ -287,71 +299,68 @@ def guess_record(root: Path, cfg_path: Path, cfg: dict) -> Path | None:
 
 def cmd_ref(args):
     root = find_root(args.root)
-    domain = args.domain
+    domain = args.domain or "math"
+    cfg = {}
     if args.course:
-        cfg_path = resolve_config(root, args.course)
-        cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+        cfg = json.loads(resolve_config(root, args.course).read_text())
         domain = (cfg.get("reference_anchor") or {}).get("domain") or cfg.get("domain") or domain
-    if not domain:
-        domain = "math"
-    pack = resolve_ref_pack(root, domain, unit1=args.unit1)
+        if not cfg.get("domain") and not (cfg.get("reference_anchor") or {}).get("domain"):
+            if cfg.get("mainline") in ("论文精读", "问题驱动"):
+                domain = "research"
+            elif not args.domain:
+                raise SystemExit("旧配置没有学科域，请同时指定 --domain")
+    legacy = bool(args.course and not cfg.get("teaching_style") and domain != "research")
+    if args.standalone and not args.print_subagent_brief:
+        raise SystemExit("--standalone 需要 --print-subagent-brief")
+    if cfg.get("teaching_style") not in (None, qiyan.STYLE):
+        raise SystemExit("未知教学版本，不能自动替换")
+    if domain not in SKILL_DOMAIN_DEFAULTS:
+        raise SystemExit(f"未知学科域：{domain}")
+    unit = args.unit1 or (cfg.get("reference_anchor") or {}).get("s4_unit1")
+    if unit and not (root / Path(unit).expanduser()).is_file():
+        raise SystemExit(f"S4 首单元不存在：{unit}")
+    if legacy:
+        pack = resolve_ref_pack(root, domain, unit)
+        if unit:
+            pack["items"]["S4_unit1"] = {"path": str(root / Path(unit).expanduser())}
+    else:
+        pack = qiyan.teaching_pack(root, load_catalog(root), domain, unit)
+    if args.extract_s1_toc:
+        history = resolve_ref_pack(root, domain)
+        toc = extract_toc_lines([Path(p) for p in history["s1_toc_sources"]])
+        if not toc:
+            toc = extract_toc_lines([Path(pack["items"]["S2_full_section"]["path"])])
+        pack["s1_toc_preview"] = toc
+        pack["historical_sections"] = [history["items"][key]["rel"] for key in ("S1_architecture", "S2_full_section")]
     if args.json:
-        if args.extract_s1_toc:
-            pack["s1_toc_preview"] = extract_toc_lines([Path(p) for p in pack["s1_toc_sources"]])
         print(json.dumps(pack, ensure_ascii=False, indent=2))
-        return
+    elif args.print_subagent_brief:
+        if legacy:
+            print("旧课沿用原体例，不自动迁移。")
+            for key, item in pack["items"].items():
+                if key.startswith("Tool_"):
+                    continue
+                if args.standalone:
+                    print(qiyan.slice_text(item["path"], item.get("start"), item.get("stop")))
+                else:
+                    print(item["path"] + ("#" + item["rel"].partition("#")[2] if "#" in item.get("rel", "") else ""))
+        else:
+            print(qiyan.brief(pack, args.standalone))
+    else:
+        print(f"{domain} · {pack['recommended_mainline']} · 动笔前精读以下材料")
+        for key, item in pack["items"].items():
+            print(key, item["path"])
+        if args.extract_s1_toc:
+            print("历史参照（只看学科路线，不沿用旧格式）", *pack["historical_sections"], *toc, sep="\n")
+        print(json.dumps(pack["reference_anchor"], ensure_ascii=False, indent=2))
 
-    it = pack["items"]
-    if args.print_subagent_brief:
-        s1, s2, s3 = it["S1_architecture"], it["S2_full_section"], it["S3_pedagogy_contrasts"]
-        fmt_lr = lambda x: f"（行 {x['lines'][0]}–{x['lines'][1]}）" if x.get("lines") else ""
-        lines = [
-            "【开工强制参考锚定 · 两层切分（动笔前必须用 read_file 精读 S1–S3，禁止盲写）】",
-            f"- 学科域：{pack['domain']}（{pack['label']}）｜上下文预算：{pack['budget']}",
-            "- [工具托底 · 勿花精力临摹] 版式外壳、MathML 净化、四视口溢出与覆盖校验全由 lecture.py build --browser 自动兜底；你只专注语义与理解性。",
-            f"- [S1 宏观主线与标题] {s1['path']}{fmt_lr(s1)} + 标题对照 {it['S1_titles_blueprint']['path']}",
-            f"- [S2 完整高分单节（无省略）] {s2['path']}{fmt_lr(s2)}",
-        ]
-        for pt in s2.get("what_to_emulate", []):
-            lines.append(f"    · 精读看点：{pt}")
-        lines.append(f"- [S3 晦涩 vs 懂的微切片对照] {s3['path']}")
-        for pt in s3.get("what_to_emulate", []):
-            lines.append(f"    · 精读看点：{pt}")
-        if pack["s4_unit1"]:
-            lines.append(f"- [S4 本课 Unit 1 活体锚点（体例/记号必须 100% 对齐）] {pack['s4_unit1']}")
-        print("\n".join(lines))
-        return
 
-    print(f"=== 黄金讲义语义参考包 | domain={pack['domain']} ({pack['label']}) ===")
-    print(f"项目根：{pack['root']} | 推荐主线：{pack['recommended_mainline']} | 上下文预算：{pack['budget']}\n")
-    print("[A. 工具编测托底（勿浪费上下文从旧讲义临摹）]")
-    for item in pack["tool_offload"]:
-        print(f"  ✓ {item}")
-    print("\n[B. S1–S4 语义理解参考（动笔前必须用 read_file 精读）]")
-    for k in ("S1_architecture", "S1_titles_blueprint", "S2_full_section", "S3_pedagogy_contrasts"):
-        v = it[k]
-        tag = "本仓优先" if v["source"] == "workspace" else "Skill内置"
-        lr = f" [行 {v['lines'][0]}–{v['lines'][1]}]" if v.get("lines") else ""
-        ok = "OK" if v["exists"] else "MISSING"
-        print(f"  [{ok}][{tag}] {k}: {v['path']}{lr}")
-        if v.get("note"):
-            print(f"      ↳ {v['note']}")
-        for pt in v.get("what_to_emulate", []):
-            print(f"      · 看点：{pt}")
-    if pack["s4_unit1"]:
-        print(f"  [OK][本课活体] S4_unit1: {pack['s4_unit1']}")
-    if args.extract_s1_toc and pack["s1_toc_sources"]:
-        toc = extract_toc_lines([Path(p) for p in pack["s1_toc_sources"]])
-        if toc:
-            print("\n[S1 旧课目录骨架节选（供对齐主线与标题张力）]")
-            for h in toc[:24]:
-                print("  " + h)
-    if pack["deprecated"]:
-        print("\n[禁止参考的旧实验归档]")
-        for d in pack["deprecated"]:
-            print(f"  ✗ {d['path']} — {d['reason']}")
-    print("\n[C. 工程模板与锚定 JSON（由 init/audit 自动维护）]")
-    print(json.dumps(pack["reference_anchor"], ensure_ascii=False, indent=2))
+def cmd_section(args):
+    from section_check import check_section
+    errors = check_section(Path(args.source).read_text(encoding="utf-8"))
+    print(json.dumps({"PASS": not errors, "errors": errors}, ensure_ascii=False, indent=2))
+    if errors:
+        raise SystemExit(1)
 
 
 def cmd_init(args):
@@ -370,7 +379,7 @@ def cmd_init(args):
         sys.exit(r.returncode)
     print("\n--- 开工第 1 步：请立即精读以下 S1–S3 语义切片再产出《骨架与标题契约》 ---")
     ref_ns = argparse.Namespace(
-        root=str(root), domain=args.domain, course=None, json=False,
+        root=str(root), domain=args.domain, course=args.short, json=False, standalone=False,
         print_subagent_brief=False, unit1=None, extract_s1_toc=False,
     )
     cmd_ref(ref_ns)
@@ -472,13 +481,18 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     p_ref = sub.add_parser("ref", help="开工第一步：解析并输出本领域必读 S1–S4 语义切片与精读看点")
-    p_ref.add_argument("--domain", choices=list(SKILL_DOMAIN_DEFAULTS), help="学科域：math | physics | prob | research")
+    p_ref.add_argument("--domain", choices=list(SKILL_DOMAIN_DEFAULTS), help="学科域：math | physics | circuits | prob | research")
     p_ref.add_argument("--course", help="按已有课程简称自动读取其绑定领域")
     p_ref.add_argument("--unit1", help="本课已过门禁的 Unit 1 源稿路径（作为 S4 活体锚点）")
     p_ref.add_argument("--extract-s1-toc", action="store_true", help="自动抽取旧黄金讲义的 h2/h3 目录骨架预览")
     p_ref.add_argument("--print-subagent-brief", action="store_true", help="输出可直接贴入子代理 Prompt 的强制参考锚定块")
+    p_ref.add_argument("--standalone", action="store_true", help="完整嵌入交接材料，不依赖共享目录")
     p_ref.add_argument("--json", action="store_true", help="输出 JSON")
     p_ref.set_defaults(func=cmd_ref)
+
+    section = sub.add_parser("check-section", help="检查题眼单节源稿，不能替代学科审阅")
+    section.add_argument("source")
+    section.set_defaults(func=cmd_section)
 
     p_init = sub.add_parser("init", help="新建讲义项目或加一门新课，并自动固化参考锚点")
     p_init.add_argument("nn", help="两位课程编号，如 09")

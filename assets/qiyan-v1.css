@@ -1,0 +1,52 @@
+.page:has(#study-routes[data-first]){--purple:var(--guide)}
+html{overflow-anchor:none}
+main article.chapter{content-visibility:visible}
+.page{--ochre:#865019;--sea:#126457;--blue:#264f87;--inset:.9em}
+.page:has(#study-routes[data-first]) article h2 .u-kicker{display:none}
+.page:has(#study-routes[data-first]) article:first-of-type{margin-top:1.45em}
+.page:has(#study-routes[data-first]) article:first-of-type > h2:has(+ h3){height:0;padding:0;overflow:hidden;border:0}
+.page article:has(.zone)>h3{border:0;border-top:1px solid var(--line-2);padding:.9em 0 0;margin:2.4em 0 .8em;font-size:1.26em;line-height:1.45;text-wrap:balance}
+.page article:first-of-type > h2+h3{margin:0 0 .4em;padding-top:.45em}
+.page article:has(.zone)>h3::after{display:none}
+.page article:has(.zone)>h3 .sec-num{font:600 .7em/1.5 var(--sans);color:var(--guide);background:none;padding:0}
+.page article:has(.zone)>h4{font:650 1.06em/1.5 var(--sans);margin:1.8em 0 .55em;text-wrap:balance}
+.page .zone{margin:.85em 0;padding:.1em 0;border:0;border-radius:0;box-shadow:none;background:none}
+.page .zone:is(.given,.law,.answer){padding-inline:var(--inset)}
+.page .zone.given{border-left:2px solid #c08949;background:#fcf6eb}
+.page .zone.law{border-left:2px solid var(--sea);background:#edf6f2}
+.page .zone.answer{border-left:4px double var(--blue);background:#f2f6fc;break-inside:avoid}
+.page article .zone p,.page article .reason p{margin:.46em 0;line-height:1.72;text-wrap:pretty}
+.page article .zone p.block-title,.page .source-note{font:550 .77em/1.55 var(--sans);color:var(--ochre);margin:.5em 0}
+.page .zone .block-title .blk-name,.page .zone .block-title .blk-tag{color:inherit}
+.page .zone.law>p:first-child{color:var(--sea);font:650 .88em/1.6 var(--sans)}
+.page .law.compact p:first-child{display:inline;margin-right:.6em}
+.page .law.compact p:nth-child(2){display:inline}
+.page .law.compact{padding-top:.55em}
+.page article .display.math{margin:.5em 0;padding-block:.17em}
+.page .zone.answer .display.math math{color:var(--blue)}
+.page article:has(.zone)>.walk .block-title{margin:0 0 .5em;color:var(--ochre);font:500 .78em/1.6 var(--sans)}
+.page .walk .zone .step-tag{padding:0;background:none;color:inherit;font-size:.9em}
+.page article:has(.zone)>p{line-height:1.76}
+.page:has(#study-routes) article details{border:0;margin:.65em 0}
+.page:has(#study-routes) article details>summary{font:500 .82em/1.55 var(--sans);padding:.5em 0;color:var(--guide);min-height:40px}
+.page:has(#study-routes) article details>.det-inner{border:0;border-left:2px solid var(--guide-step);margin:.2em 0;padding:.1em 0 .1em 1em}
+.page:has(#study-routes) article details.reason>.det-inner{border:0;padding:0}
+.page article .transfer-task{border-top:1px solid var(--line-2);margin:1.65em 0;padding:.8em 0 0}
+.page .transfer-task h4{font:600 .83em/1.6 var(--sans);margin:.25em 0 .6em;gap:.3em .75em}
+.page .transfer-task h4 .ex-num{font-size:1em;color:var(--guide);border:0;padding:0;background:none}
+.page .transfer-task .practice-card{background:none;border:0;box-shadow:none;padding:0;margin:.6em 0 1em}
+.page .transfer-task .practice-card>.block-title{display:none}
+.page:has(#study-routes) .transfer-task details{background:none;border-radius:0;box-shadow:none;margin:0}
+.page:has(#study-routes) .transfer-task details>summary{background:none;color:var(--guide)}
+.page:has(#study-routes) .transfer-task details>.det-inner{background:var(--guide-wash);padding:.7em .95em}
+.page .study-actions button:not(:first-of-type){border-color:transparent;text-decoration:underline;text-underline-offset:.26em}
+.page #study-routes[data-first] a{padding:.5em;border:0;color:var(--guide);background:var(--guide-wash)}
+@media(max-width:600px){
+  .page{--inset:.7em}
+  .page article:has(.zone)>h4{font-size:1em}
+  .page article:has(.zone)>h3{font-size:1.15em}
+  .page:has(#study-routes) article details:not(.reason)>.det-inner{padding-left:.5em}
+  .page .transfer-task h4 .ex-txt{flex:1}
+  .page .transfer-task .study-actions{justify-content:flex-start}
+}
+@media print{.page .zone{print-color-adjust:exact}}

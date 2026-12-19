@@ -100,17 +100,28 @@ def length(m):
     return warn
 
 
-def check(record, html):
-    rows = table(Path(record).read_text())
+def check(record, html, qiyan=None, soup=None):
+    if not Path(record).is_file():
+        return {'PASS': False, 'problems': ['找不到覆盖表制作记录']}
+    md = Path(record).read_text()
+    rows = table(md)
     if rows is None:
         return {'PASS': False, 'problems': ['记录里没有“## 覆盖表”一节']}
-    m = BeautifulSoup(Path(html).read_text(), 'html.parser').main
+    if soup is None:
+        soup = BeautifulSoup(Path(html).read_text(), 'html.parser')
+    m = soup.main
+    if m is None:
+        return {'PASS': False, 'problems': ['页面缺少 <main>']}
+    if qiyan is None:
+        qiyan = bool(m.select_one('.zone.law'))
     have = targets(m)
     probs = []
     for item, kind, loc, how in rows:
         if loc.startswith('同类'):          # 旧写法“同类：例 6”
             how, loc = how or '同类', loc.partition('：')[2] or loc[2:]
         refs = [f'{a} {b}' for a, b in LABEL.findall(loc)] + re.findall(r'#[A-Za-z0-9_-]+', loc)
+        if qiyan and not (item and kind and how):
+            probs.append(f'覆盖表须写明来源条目、类型和处理：{item} → {loc}')
         if how and how not in HANDLING:
             probs.append(f'处理应为 {"/".join(HANDLING)}：{item} → {how}')
         if not loc:
@@ -128,7 +139,6 @@ def check(record, html):
                          for i in ids for n in section_of(m, i) for d in ([n] if n.name == 'details' else n.find_all('details') if hasattr(n, 'find_all') else [])):
                 probs.append(f'{ids[0]} 小节里没有“更多课本习题”或“教材思考题”折叠栏：{item}')
     # 知识点来源：只从定义、定理块抄出来的理论行会漏掉方法、术语、对比和课堂讨论
-    md = Path(record).read_text()
     waived = {s for ln in re.findall(r'^不适用来源[:：](.+)$', md, re.M) for s in SOURCES if s in ln}
     kinds = {r[1] for r in rows}
     for s in SOURCES:
@@ -136,6 +146,8 @@ def check(record, html):
             probs.append(f'覆盖表没有“{s}”类的行：按 mainlines.md“知识点清单”补列，确实没有就写“不适用来源：{s}（理由）”')
     bold = {re.sub(r'\s+', ' ', b.get_text(' ', strip=True)) for b in m.find_all('strong')}
     bold |= {re.sub(r'\s+', ' ', t.get_text(' ', strip=True)) for t in m.select('.block-title')}
+    if qiyan:
+        bold.update(t.get_text(' ', strip=True) for t in m.select('.zone.law > p:first-child'))
     for item, kind, loc, how in rows:
         term = re.split(r'[（(]', item)[0].strip()
         if kind == '术语' and not any(term in b for b in bold):
@@ -144,7 +156,7 @@ def check(record, html):
             'by_type': dict(Counter(r[1] or '未写类型' for r in rows)),
             'by_handling': dict(Counter(r[3] or ('同类' if r[2].startswith('同类') else '未写处理') for r in rows)),
             'problems': probs or ([] if rows else ['覆盖表是空的']),
-            'length': length(m)}
+            'length': [] if qiyan else length(m)}
 
 
 if __name__ == '__main__':

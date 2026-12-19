@@ -15,11 +15,17 @@
 import argparse
 import json
 import re
-import subprocess
+import shutil
 import sys
-from collections import Counter
 from pathlib import Path
 from bs4 import BeautifulSoup
+
+if __package__:
+    from . import coverage_check, format_check, section_check
+    from .qiyan import slice_text
+else:
+    import coverage_check, format_check, section_check
+    from qiyan import slice_text
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 SKILL_ROOT = SCRIPT_DIR.parent
@@ -53,7 +59,7 @@ def load_md_sources(cfg_path: Path | None) -> list[tuple[str, list[str]]]:
     out = []
     for rel in cfg.get("sources", []):
         p = (cfg_path.parent / rel).resolve()
-        if p.exists():
+        if p.is_file():
             out.append((p.name, p.read_text(encoding="utf-8").splitlines()))
     return out
 
@@ -79,33 +85,11 @@ def locate_tex_in_md(tex: str, md_sources: list[tuple[str, list[str]]]) -> str:
     return ""
 
 
-def run_format_check(target_html: Path) -> dict:
-    fc = SCRIPT_DIR / "format_check.py"
-    proc = subprocess.run(
-        [sys.executable, str(fc), str(target_html)],
-        capture_output=True, text=True,
-    )
-    try:
-        return json.loads(proc.stdout)
-    except Exception:
-        return {"PASS": False, "errors": [f"format_check 执行失败: {proc.stderr[:300]}"], "warnings": [], "profile": {}}
-
-
-def run_coverage_check(record_path: Path, target_html: Path) -> dict:
-    cc = SCRIPT_DIR / "coverage_check.py"
-    proc = subprocess.run(
-        [sys.executable, str(cc), str(record_path), str(target_html)],
-        capture_output=True, text=True,
-    )
-    try:
-        return json.loads(proc.stdout)
-    except Exception:
-        return {"PASS": False, "problems": [f"coverage_check 执行失败: {proc.stderr[:300]}"]}
-
-
-def audit_static(html_path: Path, mainline: str, baselines: dict) -> dict:
-    raw = html_path.read_text(encoding="utf-8")
-    soup = BeautifulSoup(raw, "html.parser")
+def audit_static(html_path: Path, mainline: str, baselines: dict, *, raw=None, soup=None) -> dict:
+    if raw is None:
+        raw = html_path.read_text(encoding="utf-8")
+    if soup is None:
+        soup = BeautifulSoup(raw, "html.parser")
     main = soup.main
     if main is None:
         return {"PASS": False, "errors": ["页面缺少 <main>"], "warnings": [], "metrics": {}}
@@ -186,7 +170,8 @@ def audit_static(html_path: Path, mainline: str, baselines: dict) -> dict:
     ex_with_steps = sum(1 for b in ex_blocks if b.select(".step-tag"))
     step_ratio = round(ex_with_steps / max(1, len(ex_blocks)), 2)
 
-    # 4. 标题规范体检（检测过长或口水问句式标题）
+    # 题眼的小标题可直接提出判断问题；问号本身不构成标题质量证据。
+    qiyan_style = bool(main.select_one(".transfer-core") and main.select_one(".zone.law"))
     long_titles, clickbait_titles = [], []
     for h in main.select("h2, h3"):
         # 剔除 .u-kicker 眉标后衡量主体标题
@@ -196,7 +181,7 @@ def audit_static(html_path: Path, mainline: str, baselines: dict) -> dict:
         txt = re.sub(r"\s+", " ", clone.get_text(" ")).strip()
         if len(txt) > 30:
             long_titles.append(f"{txt[:34]}({len(txt)}字)")
-        if re.search(r"[？?]|如何把|为什么会", txt):
+        if not qiyan_style and re.search(r"[？?]|如何把|为什么会", txt):
             clickbait_titles.append(txt[:30])
     if long_titles:
         warnings.append(f"{len(long_titles)} 处标题偏长（>30字）：{long_titles[:3]}")
@@ -270,8 +255,8 @@ def audit_static(html_path: Path, mainline: str, baselines: dict) -> dict:
     }
 
 
-def audit_browser(html_path: Path, md_sources: list[tuple[str, list[str]]], shots_dir: Path | None) -> dict:
-    from playwright.sync_api import sync_playwright
+def audit_browser(html_path: Path, md_sources: list[tuple[str, list[str]]], shots_dir: Path | None, qiyan=False) -> dict:
+    from playwright.sync_api import Error, sync_playwright
 
     url = html_path.resolve().as_uri()
     errors, warnings = [], []
@@ -279,10 +264,14 @@ def audit_browser(html_path: Path, md_sources: list[tuple[str, list[str]]], shot
     interactions = {}
 
     with sync_playwright() as p:
-        try:
-            browser = p.chromium.launch(channel="chrome")
-        except Exception:
-            browser = p.chromium.launch()
+        chromium = shutil.which("chromium") or shutil.which("chromium-browser") or shutil.which("google-chrome")
+        if chromium:
+            browser = p.chromium.launch(executable_path=chromium)
+        else:
+            try:
+                browser = p.chromium.launch(channel="chrome")
+            except Error:
+                browser = p.chromium.launch()
         for name, vp, fsize in [
             ("ipad_port_756_md", {"width": 756, "height": 1158}, "md"),
             ("ipad_port_756_lg", {"width": 756, "height": 1158}, "lg"),
@@ -297,12 +286,18 @@ def audit_browser(html_path: Path, md_sources: list[tuple[str, list[str]]], shot
             # 在展开前先在 756px 上测三档折叠切换、图片灯箱、Aa 锚点锁定
             if name == "ipad_port_756_md":
                 mode_counts = {}
+                if qiyan and page.locator('main .transfer-task details[open]').count():
+                    errors.append("页面初始化后练习提示或解答自动展开")
                 for m_key in ("exam", "std", "deep"):
                     btn = page.locator(f'.mode-btn[data-m="{m_key}"]')
                     if btn.count():
                         btn.click()
                         page.wait_for_timeout(120)
                         mode_counts[m_key] = page.evaluate("() => document.querySelectorAll('main details[open]').length")
+                        if qiyan and page.locator('main .transfer-task details[open]').count():
+                            errors.append(f"切换 {m_key} 时练习提示或解答被全局展开")
+                    elif qiyan:
+                        errors.append(f"缺少阅读档位：{m_key}")
                 interactions["mode_open_details"] = mode_counts
                 if mode_counts and not (mode_counts.get("exam", 0) <= mode_counts.get("std", 0) <= mode_counts.get("deep", 0)):
                     errors.append(f"三档展开数不单调：{mode_counts}")
@@ -431,19 +426,19 @@ def audit_browser(html_path: Path, md_sources: list[tuple[str, list[str]]], shot
                 errors.append(f"[{name}] JS 运行报错：{console_errs[0][:120]}")
             if disp_items:
                 msg = f"[{name}] {len(disp_items)} 处块级公式裁切（首项 {disp_items[0]['loc'] or disp_items[0]['tex'][:40]}）"
-                (warnings if fsize == "lg" else errors).append(msg)
+                errors.append(msg)
             if inl_items:
                 msg = f"[{name}] {len(inl_items)} 处行内公式溢出（首项 {inl_items[0]['loc'] or inl_items[0]['tex'][:40]}）"
-                (warnings if fsize == "lg" else errors).append(msg)
+                errors.append(msg)
 
             # 可选抽样截图（756px 竖屏）
             if shots_dir and name == "ipad_port_756_md":
                 shots_dir.mkdir(parents=True, exist_ok=True)
                 targets = [
-                    ("01_unit_heading.png", "document.querySelectorAll('article.chapter h2')[1] || document.querySelector('main h2')"),
-                    ("02_theorem_block.png", "document.querySelector('main .block.theorem') || document.querySelector('main .block')"),
-                    ("03_first_table.png", "document.querySelector('main .tbl-wrap')"),
-                    ("04_first_figure.png", "document.querySelector('main figure')"),
+                    ("01_unit_heading.png", "document.querySelector('main .transfer-core') || document.querySelectorAll('article.chapter h2')[1] || document.querySelector('main h2')"),
+                    ("02_theorem_block.png", "document.querySelector('main .zone.law, main .block.theorem') || document.querySelector('main .block') || document.querySelector('main h3')"),
+                    ("03_table_or_practice.png", "document.querySelector('main .tbl-wrap') || document.querySelector('main .transfer-task')"),
+                    ("04_figure_or_test.png", "document.querySelector('main figure') || document.querySelector('main [data-role=blind], main #practice-concepts')"),
                 ]
                 saved = []
                 for fname, expr in targets:
@@ -473,31 +468,52 @@ def audit_browser(html_path: Path, md_sources: list[tuple[str, list[str]]], shot
 
 
 def check_reference_anchor(cfg: dict, cfg_path: Path | None) -> tuple[list[str], list[str], dict]:
-    """核查课程构建配置是否声明了 reference_anchor 且锚定文件真实存在。"""
     errors, warnings = [], []
     anchor = cfg.get("reference_anchor")
+    style = cfg.get("teaching_style")
+    qiyan = style == "qiyan-v1"
     if not cfg_path:
         return errors, warnings, {"declared": False}
-    if not isinstance(anchor, dict) or not anchor.get("l2"):
-        warnings.append("构建配置尚未声明 reference_anchor（建议用 lecture.py ref 生成并写入配置，固化所参考的黄金讲义）")
+    if style and not qiyan:
+        errors.append(f"未识别的 teaching_style：{style}")
+    if qiyan and cfg.get("transfer") is not True:
+        errors.append("qiyan-v1 必须启用 transfer: true")
+    if not isinstance(anchor, dict):
+        (errors if qiyan else warnings).append("构建配置尚未声明 reference_anchor")
         return errors, warnings, {"declared": False}
-
+    if 'transfer' in anchor and anchor['transfer'] is not cfg.get('transfer'):
+        errors.append("reference_anchor.transfer 与课程 transfer 不一致")
+    if anchor.get("teaching_style") != style:
+        errors.append("reference_anchor.teaching_style 与课程 teaching_style 不一致")
     root = (cfg_path.parent / cfg.get("root", "../..")).resolve()
     resolved = {}
-    for k in ("l1", "l2", "l3", "l4"):
+    if cfg.get("domain") and anchor.get("domain") != cfg["domain"]:
+        errors.append("reference_anchor.domain 与课程 domain 不一致")
+    for k in ("l1", "l2", "l3", "l4", "approved", "s4_unit1"):
         val = anchor.get(k)
         if not val:
+            if qiyan and k in ("l1", "l2"):
+                errors.append(f"题眼缺少 reference_anchor.{k}")
+            elif k == "l2":
+                warnings.append("构建配置尚未声明 reference_anchor.l2")
             continue
-        if isinstance(val, str) and val.startswith("skill:"):
-            rel = val[len("skill:"):].split(":")[0]
-            p = (SKILL_ROOT / "references" / rel).resolve()
-        else:
-            rel = str(val).split(":")[0]
-            p = (root / rel).resolve()
-        exists = p.is_file()
-        resolved[k] = {"spec": val, "exists": exists}
-        if not exists:
+        spec, sep, span = str(val).partition("#")
+        base = SKILL_ROOT / "references" if spec.startswith("skill:") else root
+        rel = re.sub(r":\d+(?:-\d+)?$", "", spec.removeprefix("skill:"))
+        p = (base / rel).resolve()
+        resolved[k] = {"spec": val, "exists": p.is_file()}
+        if not p.is_file():
             errors.append(f"reference_anchor.{k} 指向的参照文件不存在：{val}")
+        elif sep:
+            match = re.fullmatch(r"([\w-]*)\.\.([\w-]+)", span)
+            if not match or p.suffix.lower() != '.md':
+                errors.append(f"reference_anchor.{k} 应写成 path.md#start..stop 或 path.md#..stop：{val}")
+                continue
+            start, stop = match.groups()
+            try:
+                slice_text(p, start, stop)
+            except SystemExit as exc:
+                errors.append(f"reference_anchor.{k}：{exc}")
     return errors, warnings, {"declared": True, "domain": anchor.get("domain"), "targets": resolved}
 
 
@@ -520,13 +536,27 @@ def main():
     baselines = load_baselines()
     md_sources = load_md_sources(cfg_path)
 
-    fc_res = run_format_check(draft_path if draft_path.exists() else html_path)
-    cov_res = run_coverage_check(Path(args.record).resolve(), draft_path if draft_path.exists() else html_path) if args.record else None
-    st_res = audit_static(html_path, mainline, baselines)
+    qiyan = cfg.get("teaching_style") == "qiyan-v1"
+    raw = html_path.read_text(encoding="utf-8")
+    soup = BeautifulSoup(raw, "html.parser")
+    # 题眼检查读者收到的页面，不能用未经过阅读器处理的底稿替代。
+    target = html_path if qiyan or not draft_path.is_file() else draft_path
+    doc = soup if target == html_path else BeautifulSoup(target.read_text(encoding="utf-8"), "html.parser")
+    fc_res = format_check.check(target, qiyan, doc)
+    cov_res = coverage_check.check(args.record, target, qiyan, doc) if args.record else None
+    st_res = audit_static(html_path, mainline, {} if qiyan else baselines, raw=raw, soup=soup)
 
     # 将 format_check 画像与基线硬阈值对齐（越线直接记入 errors）
     profile_errors = []
     gate = baselines.get("gates", {}).get(mainline, {})
+    if qiyan:
+        gate = {"require_ascii_ids": True, "require_concept_check": True}
+        if not args.record:
+            profile_errors.append("题眼须用 --record 提供含覆盖表的制作记录")
+        if not md_sources or len(md_sources) != len(cfg.get("sources", [])):
+            profile_errors.append("题眼配置缺少 Markdown 源稿或文件不存在")
+        else:
+            profile_errors.extend(section_check.check_section("\n\n".join("\n".join(lines) for _, lines in md_sources)))
     prof = fc_res.get("profile", {})
     if prof:
         worked = st_res["metrics"].get("example_blocks", 0)
@@ -543,7 +573,7 @@ def main():
             profile_errors.append("缺少概念检查小节 ### C 概念检查 {#practice-concepts}")
 
     ref_errors, ref_warnings, ref_info = check_reference_anchor(cfg, cfg_path)
-    br_res = audit_browser(html_path, md_sources, Path(args.shots).resolve() if args.shots else None) if args.browser else None
+    br_res = audit_browser(html_path, md_sources, Path(args.shots).resolve() if args.shots else None, qiyan) if args.browser else None
 
     all_errors = list(fc_res.get("errors", []))
     if cov_res and not cov_res.get("PASS"):
@@ -561,6 +591,7 @@ def main():
     report = {
         "file": str(html_path),
         "mainline": mainline,
+        "teaching_style": cfg.get("teaching_style"),
         "PASS": not all_errors,
         "error_count": len(all_errors),
         "warning_count": len(all_warnings),

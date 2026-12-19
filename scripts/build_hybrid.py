@@ -630,7 +630,8 @@ def _estimate_chapter_height(h2, body_nodes) -> int:
     return max(600, min(60000, est))
 
 
-def enhance_body(draft_html: str, asset_prefix: str = "资源", asset_root: Path | None = None) -> tuple[str, str, str, dict]:
+def enhance_body(draft_html: str, asset_prefix: str = "资源", asset_root: Path | None = None,
+                 *, transfer: bool = False, qiyan: bool = False) -> tuple[str, str, str, dict]:
     soup = BeautifulSoup(draft_html, "html.parser")
     main = soup.main
     if main is None:
@@ -763,7 +764,17 @@ def enhance_body(draft_html: str, asset_prefix: str = "资源", asset_root: Path
         stats["details"] += 1
         sm = det.find("summary")
         sm_txt = re.sub(r"\s+", " ", sm.get_text(" ")).strip() if sm else ""
-        if sm_txt in ("解析", "核对") or sm_txt.startswith("提示"):
+        if transfer and det.find_parent(class_="transfer-task"):
+            det.attrs.pop("open", None)
+            det["data-kind"] = "brief" if sm_txt.startswith("提示") else "full"
+        elif qiyan or (transfer and sm_txt.startswith("推导")):
+            reason = "reason" in det.get("class", []) or (not qiyan and sm_txt.startswith("推导"))
+            det["data-kind"] = "brief" if reason else "extra"
+            if qiyan and reason:
+                det["open"] = ""
+            else:
+                det.attrs.pop("open", None)
+        elif sm_txt in ("解析", "核对") or sm_txt.startswith("提示"):
             det["data-kind"] = "brief"
         elif sm_txt == "解答":
             det["data-kind"] = "full"
@@ -771,7 +782,7 @@ def enhance_body(draft_html: str, asset_prefix: str = "资源", asset_root: Path
             det["data-kind"] = "extra"
         if sm:
             inner = soup.new_tag("div", attrs={"class": "det-inner"})
-            for sib in list(sm.find_next_siblings()):
+            for sib in list(sm.next_siblings):
                 inner.append(sib.extract())
             det.append(inner)
 
@@ -856,6 +867,15 @@ def enhance_body(draft_html: str, asset_prefix: str = "资源", asset_root: Path
         else:
             cur_ch[1].append(node)
 
+    routes = main.find("nav", id="study-routes") if transfer else None
+    if routes and (first := routes.get("data-first")):
+        for index, (heading, _) in enumerate(chapters):
+            if heading.get("id") == first:
+                chapters.insert(0, chapters.pop(index))
+                break
+        else:
+            raise ValueError(f"study-routes 的 data-first 未指向二级标题：{first}")
+
     new_main_parts = [str(n) for n in pre_nodes]
     first_crumb = "学习路线"
     for idx, (h2, body_nodes) in enumerate(chapters):
@@ -877,7 +897,7 @@ def enhance_body(draft_html: str, asset_prefix: str = "资源", asset_root: Path
         h3s = [n for n in body_nodes if getattr(n, "name", None) == "h3" and n.get("id")]
         if h3s:
             sub_links = "\n".join(
-                f'      <a class="sub" href="#{html.escape(h3["id"])}">{html.escape(re.sub(r"\\s+", " ", h3.get_text(" ")).strip())}</a>'
+                f'      <a class="sub" href="#{html.escape(h3["id"])}">{html.escape(" ".join(h3.get_text(" ").split()))}</a>'
                 for h3 in h3s
             )
             open_cls = " open" if idx <= 1 else ""
@@ -922,17 +942,21 @@ def build_hybrid(
     home_href: str = "开始阅读.html",
     shell_path: Path = DEFAULT_SHELL,
     asset_root: Path | None = None,
+    transfer: bool = False,
+    teaching_style: str = "",
 ) -> dict:
+    qiyan = teaching_style == "qiyan-v1"
+    transfer = transfer or qiyan
     shell = shell_path.read_text(encoding="utf-8")
     draft_html = draft_path.read_text(encoding="utf-8")
     body_html, toc_html, first_crumb, stats = enhance_body(
-        draft_html, asset_prefix=asset_prefix, asset_root=asset_root or out_path.parent
+        draft_html, asset_prefix=asset_prefix, asset_root=asset_root or out_path.parent,
+        transfer=transfer, qiyan=qiyan,
     )
 
-    # 动态处理拉丁字体：仅当本机存在 AnthropicSerif/Sans.woff2 时保留 @font-face，避免异机 404
-    if latin_font_dir:
-        shell = shell.replace("{{ASSET_PREFIX}}/物理字体", latin_font_dir.rstrip("/"))
-    else:
+    # 先处理路径占位符，避免其右花括号被当作 @font-face 的结束符。
+    shell = shell.replace("{{ASSET_PREFIX}}/物理字体", latin_font_dir.rstrip("/"))
+    if not latin_font_dir:
         shell = re.sub(r'@font-face\s*\{[^}]*font-family:\s*"Anthropic (?:Serif|Sans)"[^}]*\}\s*', "", shell)
 
     if cjk_font:
@@ -979,6 +1003,22 @@ def build_hybrid(
         <button class="mode-btn" data-m="std" type="button" title="展开全部解析与提示，保留详答折叠">展开解析</button>
         <button class="mode-btn" data-m="deep" type="button" title="展开全部解答、更多真题与课本习题">全部展开</button>
       </div>"""
+    if transfer:
+        assets = SKILL_ROOT / "assets"
+        styles = '<style>' + (assets / 'transfer.css').read_text(encoding='utf-8') + '</style>'
+        if qiyan:
+            styles += '\n<style id="qiyan-v1">' + (assets / 'qiyan-v1.css').read_text(encoding='utf-8') + '</style>'
+        page = page.replace('</head>', styles + '\n</head>', 1)
+        labels = ('速览', '顺读', '细算') if qiyan else ('收起推导', '看推导', '全文展开')
+        initial = 'std' if qiyan else 'exam'
+        buttons = []
+        for mode, label, tip in zip(('exam', 'std', 'deep'), labels,
+                                    ('收起补充推导与练习答案', '展开主要推演', '补全演算与反例，不打开练习答案')):
+            active = ' active' if mode == initial else ''
+            buttons.append(f'<button class="mode-btn{active}" data-m="{mode}" type="button" title="{tip}">{label}</button>')
+        new_mode_seg = '<div class="mode-seg" role="group" aria-label="折叠展开程度">' + ''.join(buttons) + '</div>'
+        page = page.replace("setMode('exam', true);", f"setMode('{initial}', true);")
+
     assert old_mode_seg in page, "shell 模板缺少 mode-seg 片段"
     page = page.replace(old_mode_seg, new_mode_seg, 1)
 
@@ -1019,6 +1059,8 @@ def build_hybrid(
     else if (m === 'std') d.open = (k === 'brief');
     else d.open = true;
   });"""
+    if transfer:
+        new_set_mode = new_set_mode.replace("    const k =", "    if (m !== 'exam' && d.closest('.transfer-task')) return;\n    const k =")
     assert old_set_mode in page, "shell 模板缺少 applyModeToRoot 片段"
     page = page.replace(old_set_mode, new_set_mode, 1)
 
@@ -1201,6 +1243,8 @@ def build_hybrid(
   });
 })();
 </script>"""
+    if transfer:
+        extra_js += '\n<script>' + (assets / 'transfer.js').read_text(encoding='utf-8') + '</script>'
     page = page.replace("{{EXTRA_SCRIPT}}", extra_js)
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -1236,6 +1280,7 @@ def main():
     inp = Path(args.input).resolve()
     shell_path = Path(args.shell).resolve() if args.shell else DEFAULT_SHELL
 
+    cfg = {}
     if inp.suffix.lower() == ".json":
         cfg = json.loads(inp.read_text(encoding="utf-8"))
         cfg_dir = inp.parent
@@ -1308,6 +1353,8 @@ def main():
         latin_font_dir=latin_font_dir,
         home_href=rel_home,
         shell_path=shell_path,
+        transfer=cfg.get("transfer", False),
+        teaching_style=cfg.get("teaching_style", ""),
         asset_root=root_dir if inp.suffix.lower() == ".json" else out_path.parent,
     )
     print(json.dumps(res, ensure_ascii=False, indent=2))

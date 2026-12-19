@@ -1,0 +1,72 @@
+#study-routes,.study-actions,.study-progress {display:flex;flex-wrap:wrap;gap:.55em;align-items:center;font:500 .82em/1.6 var(--sans)}
+#study-routes {margin-top:1.7em;align-items:stretch}
+#study-routes a {flex:1 1 10em;padding:.9em 1em;border:1px solid var(--line-2);border-radius:8px;text-decoration:none;color:var(--ink);background:var(--paper)}
+#study-routes a:first-child {background:#164d49;color:white;border-color:#164d49}
+#study-routes b {display:block;font-size:1.18em;margin-bottom:.2em}
+#study-routes a:hover {box-shadow:inset 0 0 0 1px currentColor}
+.study-actions,.study-progress {margin:.85em 0 1em;color:var(--ink-2)}
+:is(.study-actions,.study-progress) output {margin-right:auto;font-variant-numeric:tabular-nums}
+.study-progress output {flex:1 0 100%}
+.study-progress button {flex:1}
+:is(.study-actions,.study-progress) button {background:transparent;border:1px solid var(--line-2);border-radius:6px;padding:.48em .85em;color:var(--ink);font:inherit;cursor:pointer;min-height:38px}
+:is(.study-actions,.study-progress) button:first-of-type {background:#164d49;color:white;border-color:#164d49}
+:is(.study-actions,.study-progress) button:disabled {opacity:.45;cursor:default}
+.transfer-task {margin:2em 0;border-top:1px solid var(--line-2);padding-top:.25em;scroll-margin-top:90px}
+.transfer-task h4 {margin-top:1.1em}
+.transfer-task details {margin:.55em 0}
+.transfer-task[data-role=blind] {border-top:3px solid #164d49}
+.study-actions[hidden] {display:none}
+.study-scores {font:500 .83em/1.75 var(--sans);border:1px solid var(--line-2);min-inline-size:0;margin:1em 0}
+.study-scores label {display:inline-block;margin:4px 1em 4px 0}
+.study-scores input {font:inherit;width:4.5em;border:1px solid var(--line-2);border-radius:4px;padding:.25em;background:white}
+.study-scores output {display:block;color:#164d49}
+
+/* The first pass is prose, diagrams and worked decisions, not a task dashboard. */
+.page {
+  --guide:oklch(40% .067 175); --guide-wash:oklch(97% .013 175);
+  --guide-ink:oklch(29% .022 240);
+  --guide-step:oklch(75% .039 175);
+}
+.page:has(#study-routes[data-first]) {
+  border:none; border-radius:0; box-shadow:none; color:var(--guide-ink);
+  overflow-wrap:anywhere;
+}
+.page:has(#study-routes[data-first]) :is(.legend,.kicker) {display:none}
+.page:has(#study-routes[data-first]) h1 {text-wrap:balance;line-height:1.42;margin-bottom:8px}
+.page:has(#study-routes[data-first]) .course-lead-line {font:500 .76em/1.6 var(--sans);margin-bottom:1em;color:var(--guide)}
+.read-on {display:inline-block;font:600 .82em/1.8 var(--sans);margin-bottom:1em}
+.page:has(#study-routes[data-first]) article:first-of-type {margin-top:2em}
+.page:has(#study-routes[data-first]) article:first-of-type h2 {font:600 .82em/1.8 var(--sans);color:var(--guide);margin:0;border-top:1px solid var(--line-2);border-bottom:0;padding:1.1em 0 0}
+.page:has(#study-routes[data-first]) article:first-of-type h2::after {display:none}
+.page:has(#study-routes[data-first]) article:first-of-type .u-kicker {display:inline;font-size:1em;letter-spacing:.02em;margin-right:1em;color:inherit}
+.page .transfer-core {margin:2.25em 0 .8em;border-bottom:0;font-size:1.34em;line-height:1.42;padding:0}
+.page h2 + .transfer-core {margin-top:.65em}
+.page .transfer-core .sec-num {background:none;color:var(--guide);padding:0;font:600 .77em/1.5 var(--sans)}
+.page .walk {border:none;box-shadow:none;background:none;padding:0;margin:.5em 0}
+.page .walk .block-title {color:var(--ink-2);font-weight:500;font-size:.77em;border:0;padding:0}
+.page .walk .blk-tag {border:0;background:none;color:inherit;font-size:1em;padding:0}
+.page .walk .block-title .blk-name {color:inherit}
+.page .walk p {margin:1em 0;line-height:1.95}
+.page .walk .step-tag {background:none;border:none;color:var(--guide);font-size:.96em;padding:0;margin:0}
+.page:has(#study-routes[data-first]) details:not(.transfer-task details) {background:none;border:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);border-radius:0;box-shadow:none;margin:1.15em 0}
+.page:has(#study-routes[data-first]) details:not(.transfer-task details)>summary {color:var(--guide);background:none;font:600 .87em/1.6 var(--sans);padding:12px 0}
+.page:has(#study-routes[data-first]) .det-inner {min-width:0}
+.page .carry {margin:1.4em 0;padding:.8em 1em;background:var(--guide-wash);color:var(--guide)}
+.page .carry p {margin:0;line-height:1.7}
+.page:has(#study-routes[data-first]) :is(a,button,input,summary):focus-visible {outline:2px solid var(--guide);outline-offset:3px}
+#study-routes[data-first] {margin:1em 0}
+#study-routes[data-first] a {text-align:center;flex:1 1 auto;white-space:nowrap;border-radius:4px}
+@media(max-width:600px){
+  .page:has(#study-routes[data-first]) {margin:0;padding:20px 16px 44px;font-size:.94em}
+  .page .walk .block-title {display:block}
+  .page .walk .blk-tag {margin-right:.5em}
+  .page .transfer-core {font-size:1.2em;gap:8px}
+  .page:has(#study-routes[data-first]) .det-inner {padding-inline:4px}
+  .page:has(#study-routes[data-first]) .study-actions {gap:5px}
+  .page:has(#study-routes[data-first]) .study-actions output {flex-basis:100%}
+  .page:has(#study-routes[data-first]) .study-actions button {padding-inline:7px}
+  .topbar:has(~ .page #study-routes[data-first]) .mode-btn {white-space:nowrap;padding-inline:5px}
+  .topbar:has(~ .page #study-routes[data-first]) #anchorBtn {display:none}
+}
+@media print {.read-on {display:none}}
+@media print {.study-actions,.study-progress,#study-routes,.study-scores {display:none}}
